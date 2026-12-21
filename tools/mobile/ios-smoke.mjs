@@ -57,11 +57,13 @@ function validateLaunch({ output, device, simApp, productionApp, derivedData, al
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15e3);
     }
   }
-  const simulators = devices.filter(item => item.platform === 'ios' && item.kind !== 'device' &&
-    item.runtimeKind === 'mobile' && !item.foldable && /iPhone/i.test(item.name));
+  const phones = devices.filter(item => item.platform === 'ios' && item.kind !== 'device' &&
+    item.runtimeKind === 'mobile' && !item.foldable);
+  const simulators = phones.filter(item => /iPhone/i.test(item.name));
   const booted = simulators.filter(item => item.state === 'Booted');
   if (!device && booted.length > 1) throw new Error('Select a dedicated simulator with --device UDID.');
-  const target = device ? simulators.find(item => item.udid === device) : booted[0] ?? simulators[0];
+  // An explicit UDID may name a simulator whose name doesn't say iPhone (isobot's release train leases `isobot-*` ones).
+  const target = device ? phones.find(item => item.udid === device) : booted[0] ?? simulators[0];
   if (!target) throw new Error('No matching iPhone simulator. Install an iOS runtime in Xcode.');
   if (target.state !== 'Booted') argentTool('boot-device', { udid: target.udid, headless: true });
 
@@ -118,8 +120,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     device: { type: 'string' }, 'sim-app': { type: 'string' }, 'allow-dirty': { type: 'boolean', default: false },
     // CI on the Mac mini reuses one DerivedData folder across runs; elsewhere it lives in --output.
     'derived-data': { type: 'string' },
+    // A device build of the same source (an .app from an archive or IPA): its production JavaScript and assets are
+    // tested in the Release simulator build, as `mobile:release prepare` does with its IPA.
+    'production-app': { type: 'string' },
   } });
   smoke({ output: path.resolve(values.output), device: values.device,
     simApp: values['sim-app'] && path.resolve(values['sim-app']), allowDirty: values['allow-dirty'],
+    productionApp: values['production-app'] && path.resolve(values['production-app']),
     derivedData: values['derived-data'] && path.resolve(values['derived-data']) });
 }
