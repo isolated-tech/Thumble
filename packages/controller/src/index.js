@@ -14,3 +14,4 @@ export { gamepadKeys } from './gamepad-keys.js';
 export { bindingChange, utilityActions } from './binding-plan.js';
 
 export { desktopKeys, desktopLabels, mouseOutputs, desktopTypes, hasDesktopInput, isNeutralInput, keyChordLabel, keyModifiers, keyParts } from './desktop-input.js';
+export { adaptLayout, hasStandardGeometry, isWingsViewport, wingsFrames, wingsGlance, wingsViewport } from './wings-layout.js';

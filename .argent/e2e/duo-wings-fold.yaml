@@ -1,0 +1,104 @@
+# iPhone Duo: the Wings layout follows the fold.
+# Prerequisites: a debug or release build on an "iPhone Duo" simulator (the
+# devicepool foldable). Works from a clean install (first-run setup is skipped
+# with "Later") or from an install that already reaches the controller.
+# Side effects: marks welcome and the tour as seen; no pairing, no purchase.
+# Checks: open = Wings glance cards (layout card + Chat); closed = standard
+# layout with the floating connection pill and no glance cards; reopen = Wings.
+version: 3
+requires:
+  platform: ios
+steps:
+  - launch: com.thumble.ios
+  - fold: open
+  # Debug dev client only: a clean install opens Expo's launcher, then its
+  # one-time developer-menu intro. Release builds skip both blocks.
+  - when:
+      visible:
+        text: Development servers
+    steps:
+      - tap:
+          text: ":8088"
+      - await:
+          visible:
+            text: This is the developer menu
+          timeout: 20000
+  - when:
+      visible:
+        text: This is the developer menu
+    steps:
+      - tap:
+          text:
+            equals: Continue
+      - await:
+          hidden:
+            text: This is the developer menu
+      # Its dismissed sheet can keep swallowing the next tap; a relaunch reopens
+      # the same bundle without it.
+      - launch: com.thumble.ios
+  - when:
+      visible:
+        id: welcome-start
+    steps:
+      # The button stays disabled until setup state loads (slow on a cold debug start).
+      - await:
+          visible:
+            id: welcome-start
+            disabled: false
+          timeout: 15000
+      - await:
+          idle: true
+      - tap:
+          id: welcome-start
+      - await:
+          visible:
+            id: setup-later
+  - when:
+      visible:
+        id: setup-later
+    steps:
+      - await:
+          idle: true
+      - tap:
+          id: setup-later
+  - when:
+      visible:
+        id: tour-skip-to-connect
+    steps:
+      - await:
+          idle: true
+      - tap:
+          id: tour-skip-to-connect
+      - await:
+          visible:
+            id: tour-later
+      - await:
+          idle: true
+      - tap:
+          id: tour-later
+  - echo: Open — Wings with glance cards
+  - await:
+      visible:
+        id: wings-glance-layout
+      timeout: 15000
+  - assert:
+      visible:
+        id: wings-chat
+  - echo: Closed — standard layout on the cover screen
+  - fold: closed
+  - await:
+      visible:
+        id: controller-landscape
+      timeout: 15000
+  - await:
+      hidden:
+        id: wings-glance-layout
+  - assert:
+      visible:
+        id: controller-connection
+  - echo: Reopened — Wings again
+  - fold: open
+  - await:
+      visible:
+        id: wings-glance-layout
+      timeout: 15000
