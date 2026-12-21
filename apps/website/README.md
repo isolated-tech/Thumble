@@ -171,3 +171,10 @@ Dependencies and usage are documented in `tools/website/README.md`. Lighthouse b
 The website was imported with all 14 guides/comparisons, public discovery documents, original and optimized artwork, Functions, attribution schema and migration, and reporting queries. Existing Cloudflare project identity, bindings and encrypted secrets are reused. The legacy checkout remains a historical copy and is not a build dependency.
 
 Source/test paths are now repository-relative. The CI workflow `.github/workflows/website.yml` runs website tests and builds on relevant pull requests and pushes to main. Relevant pushes to `main` now run tests, build, deploy, and verify production through GitHub Actions. Pull requests only run checks. The dedicated `CLOUDFLARE_PAGES_API_TOKEN` repository secret and `CLOUDFLARE_ACCOUNT_ID` repository variable authorize CI deployment. `npm run website:deploy` remains available for an explicit local deployment.
+
+## Search verification key
+
+`7fc134362bba348240c1a18af7990968.txt` is a search-engine verification/IndexNow key file. It
+used to be served by the external `search-chinese-landing-pages` Worker; since December 2026
+every thumble.io page, including `/zh-hans/` and the sitemap, is served from this directory, and
+that Worker has no thumble.io routes. Keep the file's content unchanged.
