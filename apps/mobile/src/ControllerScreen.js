@@ -15,7 +15,8 @@ import { requestOrientation } from './orientation';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { TouchController, xboxProfile, modifierPrefix, controlDisplay } from '@tapping/controller';
+import { TouchController, xboxProfile, modifierPrefix, controlDisplay, adaptLayout } from '@tapping/controller';
+import WingsGlance from './WingsGlance';
 
 const glyph = { up: '↑', down: '↓', left: '←', right: '→', back: '▧', start: '≡' };
 // Store builds show text labels only: no WoW spell or ConsolePort artwork.
@@ -111,6 +112,9 @@ function Screen({ tour = false }) {
   const renderedProfile = useMemo(() => cloudSelection?.profile ?? (layout.revision === 0 || usesPhoneCalibration(layout.profile) ? calibration.standard(settings, layout.profile) : layout.profile), [cloudSelection, layout, settings]);
   const hasChatControl = renderedProfile.controls.some(control => control.id === 'chat');
   const [size, setSize] = useState({ width: 0, height: 0 });
+  // An open foldable gets the Wings arrangement of the standard layout; closing
+  // it shrinks the canvas and the same profile falls back to its own frames.
+  const { profile: activeProfile, wings } = useMemo(() => adaptLayout(renderedProfile, size), [renderedProfile, size]);
   const [visuals] = useState(() => new Map());
   const [prefix, setPrefix] = useState('');
   const [focused, setFocused] = useState(false);
@@ -149,9 +153,9 @@ function Screen({ tour = false }) {
   }
   useLayoutEffect(() => {
     controller.releaseAll();
-    controller.replaceProfile(renderedProfile);
+    controller.replaceProfile(activeProfile);
     if (landscape && size.width > size.height) connection.acknowledgeLayout(layout.revision);
-  }, [controller, layout, renderedProfile, landscape, size.width, size.height]);
+  }, [controller, layout, activeProfile, landscape, size.width, size.height]);
   useEffect(() => {
     if (!landscape) { controller.releaseAll(); connection.pausePlay(); }
   }, [controller, landscape]);
@@ -209,7 +213,7 @@ function Screen({ tour = false }) {
       if (method === 'up') controller.up(item.identifier);
       else {
         const x = (item.pageX - geometry.x) / geometry.width, y = (item.pageY - geometry.y) / geometry.height;
-        const hit = method === 'down' && [...renderedProfile.controls].reverse().find(control => x >= control.frame.x && x <= control.frame.x + control.frame.width && y >= control.frame.y && y <= control.frame.y + control.frame.height);
+        const hit = method === 'down' && [...activeProfile.controls].reverse().find(control => x >= control.frame.x && x <= control.frame.x + control.frame.width && y >= control.frame.y && y <= control.frame.y + control.frame.height);
         if (hit && openChat(hit)) { chatTouches.current.add(item.identifier); continue; }
         controller[method](item.identifier, x, y);
       }
@@ -231,19 +235,25 @@ function Screen({ tour = false }) {
         onResponderMove={event => touch('move', event)} onResponderEnd={event => touch('up', event)}
         onResponderTerminationRequest={() => false}
         onResponderRelease={() => { chatTouches.current.clear(); controller.releaseAll(); }} onResponderTerminate={() => { chatTouches.current.clear(); controller.releaseAll(); }}>
-        {size.width > 0 && renderedProfile.controls.map(control => <Control key={`${cloudSelection ? `cloud-${cloudSelection.profile.id}-${cloudSelection.revision}` : layout.revision}-${control.id}`} control={control} size={size} visuals={visuals} onAccessiblePress={accessiblePress} profile={renderedProfile} prefix={prefix} chatState={chat.state} />)}
+        {size.width > 0 && activeProfile.controls.map(control => <Control key={`${cloudSelection ? `cloud-${cloudSelection.profile.id}-${cloudSelection.revision}` : layout.revision}-${wings ? 'wings' : 'own'}-${control.id}`} control={control} size={size} visuals={visuals} onAccessiblePress={accessiblePress} profile={activeProfile} prefix={prefix} chatState={chat.state} />)}
       </View>
       <ControllerChat chat={chat} network={network} top={insets.top + (hasChatControl ? 8 : 52)} />
       {/* Chat sits in the reserved top-centre slot and the menu in the reserved
           top-right corner, so neither covers a control; the pill sits below. */}
       <View style={[s.chrome, { top: insets.top + 6, left: insets.left + 8, right: insets.right + 8 }]} pointerEvents="box-none">
-        {!hasChatControl && <Pressable accessibilityRole="button" accessibilityLabel={chat.state === 'listening' ? 'Stop dictation' : 'Chat'} onPress={chat.toggle} style={({ pressed }) => [s.chip, s.chatChip, pressed && s.pressed]}><Text style={s.chipText}>{chat.state === 'listening' ? 'Stop' : 'Chat'}</Text></Pressable>}
+        {!hasChatControl && !wings && <Pressable accessibilityRole="button" accessibilityLabel={chat.state === 'listening' ? 'Stop dictation' : 'Chat'} onPress={chat.toggle} style={({ pressed }) => [s.chip, s.chatChip, pressed && s.pressed]}><Text style={s.chipText}>{chat.state === 'listening' ? 'Stop' : 'Chat'}</Text></Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel="Thumble menu" accessibilityValue={{ text: landscape ? 'Landscape' : 'Portrait' }} testID="controller-menu"
           onPress={() => { controller.releaseAll(); router.push('/controller-menu'); }}
           style={({ pressed }) => [s.chip, s.menuChip, pressed && s.pressed]}><Text numberOfLines={1} style={[s.chipText, { fontSize: 14 }]}>•••</Text></Pressable>
       </View>
       {/* The tour draws its own connection lights; the pill returns for its linked spotlight. */}
-      <View style={[s.pillRow, { top: insets.top + (hasChatControl ? 8 : 50), left: insets.left, right: insets.right }, coach && landscape && focused && !connected && { opacity: 0 }]} pointerEvents={coach && landscape && focused && !connected ? 'none' : 'box-none'}>
+      {wings && size.width > 0 && <View style={[StyleSheet.absoluteFill, coach && landscape && focused && !connected && { opacity: 0 }]} pointerEvents={coach && landscape && focused && !connected ? 'none' : 'box-none'}>
+        <WingsGlance origin={{ x: insets.left + 8, y: insets.top }} size={size} profile={activeProfile} prefix={prefix}
+          connected={connected} connecting={connecting} rtt={network.rtt ?? null} chatState={chat.state} hasChatControl={hasChatControl}
+          onChat={chat.toggle} onPair={() => { controller.releaseAll(); router.push({ pathname: '/pair', params: { scan: '1' } }); }}
+          onEditLabels={() => { controller.releaseAll(); router.push('/layout-editor'); }} onPillLayout={setPill} />
+      </View>}
+      {!wings && <View style={[s.pillRow, { top: insets.top + (hasChatControl ? 8 : 50), left: insets.left, right: insets.right }, coach && landscape && focused && !connected && { opacity: 0 }]} pointerEvents={coach && landscape && focused && !connected ? 'none' : 'box-none'}>
         <Pressable accessibilityRole="button" testID="controller-connection"
           accessibilityLabel={connected ? `Computer connected${network.rtt != null ? `, ${network.rtt} millisecond round trip` : ''}` : connecting ? 'Connecting to computer' : 'Computer disconnected'}
           accessibilityHint={connected ? undefined : 'Scan your computer’s QR code to connect'} disabled={connected || connecting}
@@ -253,7 +263,7 @@ function Screen({ tour = false }) {
           <View style={[s.lamp, { backgroundColor: connected ? '#30D158' : connecting ? '#FFD60A' : '#8E8E93' }]} />
           <Text style={s.pillText}>{connected ? (network.rtt != null ? `Computer · ${network.rtt} ms` : 'Computer connected') : connecting ? 'Connecting…' : 'Not connected · tap to pair'}</Text>
         </Pressable>
-      </View>
+      </View>}
       {coach && landscape && focused && setup.loaded && <Tour state={setup} save={saveSetup} connected={connected} connecting={connecting} rtt={network.rtt ?? null} pill={pill} onRelease={() => controller.releaseAll()} />}
       {exhausted && !coach && !planDismissed && <View style={s.overlay}><ScrollView style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
         <Text style={[s.ovTag, { color: pad.y }]}>Setup connected · game input paused</Text>
