@@ -12,7 +12,7 @@ On a Mac with Xcode, CocoaPods, and Argent 0.32.0 installed, run the launch chec
 npm run mobile:smoke:ios -- --device SIMULATOR_UDID
 ```
 
-The test waits for Welcome, checks that the screen settles, and verifies that Welcome is still visible. The runner saves two reports and a receipt in `build/mobile-smoke`. It builds from a clean Git snapshot. For local diagnostics, `--allow-dirty --sim-app /path/to/Thumble.app` can exercise a prebuilt Release simulator app. That receipt cannot authorize a release.
+The test waits for Welcome, checks that the screen settles, and verifies that Welcome is still visible. `--device` accepts any iPhone simulator by UDID, whatever its name, such as the `isobot-*` simulators isobot's release train leases. `--production-app PATH` tests the production JavaScript and assets of a device build (an `.app` from an archive or IPA of the same commit) in the Release simulator build, as `prepare` does with its IPA. The runner saves two reports and a receipt in `build/mobile-smoke`. It builds from a clean Git snapshot. For local diagnostics, `--allow-dirty --sim-app /path/to/Thumble.app` can exercise a prebuilt Release simulator app. That receipt cannot authorize a release.
 
 ## Prepare and submit iOS
 
