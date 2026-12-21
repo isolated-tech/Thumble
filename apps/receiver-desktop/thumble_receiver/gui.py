@@ -17,6 +17,7 @@ from .access import atomic_json
 from .pairing import Invitation, private_ipv4
 from .pairing_image import pairing_png
 from .install import autostart_enabled, set_autostart
+from .features import chatgpt_pairing
 from .power import PowerMonitor
 
 
@@ -71,7 +72,8 @@ class Runtime:
         self.command(lambda: self.server.reset_pairing())
 
     def share(self):
-        self.command(lambda: self.cloud.start())
+        if chatgpt_pairing():
+            self.command(lambda: self.cloud.start())
 
     def unshare(self):
         self.command(lambda: self.cloud.stop())
@@ -138,6 +140,7 @@ class Window(QMainWindow):
         reset.clicked.connect(runtime.disconnect)
         row.addWidget(reset)
         layout.addLayout(row)
+        # "Pair through ChatGPT" stays hidden unless THUMBLE_CHATGPT_PAIRING=1.
         self.cloud_status = QLabel('ChatGPT pairing is off')
         self.cloud_status.setWordWrap(True)
         layout.addWidget(self.cloud_status)
@@ -149,6 +152,8 @@ class Window(QMainWindow):
         stop_share.clicked.connect(runtime.unshare)
         row.addWidget(stop_share)
         layout.addLayout(row)
+        for widget in (self.cloud_status, self.share, stop_share):
+            widget.setVisible(chatgpt_pairing())
         self.sync_label = QLabel('ConsolePort: waiting for setup')
         self.sync_label.setWordWrap(True)
         layout.addWidget(self.sync_label)
@@ -189,8 +194,8 @@ class Window(QMainWindow):
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
         self.tray.setToolTip('Thumble Receiver')
         menu = QMenu(self)
-        for label, action in (('Open Thumble Studio…', self.show_pairing), ('Pair through ChatGPT…', runtime.share),
-                              ('Stop ChatGPT sharing', runtime.unshare),
+        chatgpt = (('Pair through ChatGPT…', runtime.share), ('Stop ChatGPT sharing', runtime.unshare)) if chatgpt_pairing() else ()
+        for label, action in (('Open Thumble Studio…', self.show_pairing), *chatgpt,
                               ('Disconnect and pair again', runtime.disconnect), ('Quit Thumble Receiver', self.quit)):
             item = QAction(label, self)
             item.triggered.connect(action)

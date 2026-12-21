@@ -283,6 +283,9 @@ in the desktop installer. Windows Server is not a supported receiver target.
 
 ## ChatGPT pairing and chat
 
+ChatGPT pairing is hidden by default since December 2026; start the receiver with
+`THUMBLE_CHATGPT_PAIRING=1` to show it. The cloud side stays deployed.
+
 Choose **Pair through ChatGPT…**, sign in to the same Thumble account as the
 ChatGPT connector, and allow `pairing:manage`. The installed custom URI handler
 forwards the callback to the existing receiver's loopback broker. PKCE, exact

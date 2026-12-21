@@ -199,7 +199,8 @@ final class Receiver {
                 port: port, pro: pro, accessKnown: accessInfo["v"] != nil,
                 playRequested: playRequested, accessError: accessInfo["error"] as? String ?? "",
                 lastInputAge: peer == nil ? nil : max(0, now - lastInput), inputSequence: lastSequence, profileRevision: profileRevision,
-                latencyExport: diagnostics != nil, inputAudit: audit != nil)
+                latencyExport: diagnostics != nil, inputAudit: audit != nil,
+                held: peer == nil ? .neutral : state)
             DispatchQueue.main.async { completion(value) }
         }
     }
@@ -652,4 +653,7 @@ struct ReceiverSnapshot {
     let profileRevision: Int
     let latencyExport: Bool
     let inputAudit: Bool
+    /// What the virtual controller is holding right now. Display only: the menu-bar
+    /// preview lights these. Neutral whenever no phone is connected.
+    var held: PadState = .neutral
 }

@@ -21,13 +21,24 @@ Shared source lives in `packages/desktop-workspace`. Assets are built into recei
 
 ## Interface
 
-Studio follows the Native redesign (the "Desktop · Thumble Studio" boards on the redesign canvas). It is dark by default and follows the system light appearance.
+The companion follows the "Thumble for Mac" boards on the receiver redesign canvas (December 2026). The window is titled Thumble. On macOS it ships inside the receiver bundle and shows in the Dock only while its window is open. It is light by default and follows the system dark appearance. A sidebar holds four pages and a phone card (live, paused, waiting, not paired, or needs attention).
 
-- **Design**: grouped controls list with an Add palette (Stick and Trigger disable when both analog outputs are used), the phone canvas with separate faces and dashed touch areas, the reserved Chat and Thumble menu zones, corner handles, a size badge and snapping guides (Alt skips snapping), and a type-specific inspector (Sends, Feel, Appearance, Position and size). Layout problems are numbered on the canvas and in the inspector with one-click fixes where a fix is unambiguous; Save stays disabled until the layout passes.
-- **Send to phone** opens a review sheet, then tracks pause, send and the phone's layout acknowledgement from receiver snapshots. Offline, it selects the revision for the next connection.
+- **Home**: before pairing, the pairing QR with Copy pairing link. Once paired, "On your phone now" shows the active controller with live input lighting the pressed faces, plus link, last input and what games see. Below are your other controllers and a "This computer" group (start at sign-in, restart receiver; the browser preview adds a simulated-state picker).
+- **Controllers**: filterable, searchable library (Built in, Made on phone, Made on this computer, From your account). The receivers report `origin` when the store records it (account, phone, desktop); otherwise the companion uses the built-in ids, and everything else (agent-made, ConsolePort sync) counts as made on this computer. A detail panel offers Use on phone (inline Sending until the phone acknowledges), edit or edit a copy, duplicate, export, rename and delete.
+- **Design**: Edit and Test input modes. Edit has the Add palette (Button, Stick, D-pad, Trigger, Key, Mouse, Trackpad), the controls list, the phone canvas with handles and snapping, and an inspector (Sends, label, size, X/Y, color, key recorder with Hold-with chips). Layout problems show in a banner with "Fix automatically" where a fix is unambiguous; Save stays disabled until the layout passes. Saving the controller already on the phone sends it automatically ("Saved. Your phone switched to …"); otherwise a toast offers Use on phone. Leaving Design with unsaved edits opens a sheet. Test input lights faces from the phone's live input and shows what each press sends.
 - **Changed elsewhere**: when the open controller gains a newer revision while there are unsaved edits, a sheet compares both and offers Save mine as a copy, Open the newer version or Export my draft.
-- **Controllers**: filterable, searchable library (Yours, Built in, From your account) with previews and a detail panel for open, use on phone, duplicate, export, rename and delete. Entries only carry `editable`; built-in versus account origin is inferred from the built-in profile ids.
-- **Connections**: phone status or pairing code, three readiness checks (controller output, phone, controller confirmed on phone), WoW label sync, start at sign-in, restart receiver and driver/permissions. The phone reports its usable landscape canvas through a negotiated TLS capability. Studio shows “Your phone” with that measured size and uses it for validation; offline and older receivers keep the manual size picker. Phone names are not transmitted.
+- **Games**: any controller-aware game works without setup. Extras: World of Warcraft spell labels (ConsolePort folder and sync) and keyboard and mouse games (macOS Accessibility status).
+
+"Pair through ChatGPT" (Home and Games) is hidden unless the receiver reports `features.chatgptPairing`. It is off by default; see the receiver READMEs for the switch. The browser preview shows it at `http://127.0.0.1:4186/#chatgpt`.
+
+Status messages are toasts with an `aria-live` region. Receiver polling runs every 150 ms while live input is on screen and every 1.5 s otherwise; input-only changes repaint just the lit faces.
+
+The menu-bar receiver (SwiftUI) follows the same canvas:
+- A 344 pt popover with one state each for starting, access needed, unavailable, pair, waiting, live (controller preview of held input), paused, sending and plan.
+- A setup window (760×500) for Controller, Phone and Play.
+- A Settings window with General, Phone, Layouts, Games and Diagnostics panes.
+
+`tools/receiver-ui-snapshots` renders every popover state, setup step and Settings pane to PNGs from fake state, for visual review.
 
 ## Verification boundary
 
@@ -41,7 +52,7 @@ The existing macOS signing/package script includes the workspace under `Contents
 
 `--gui-smoke PATH` now runs the real bundled Qt workspace, creates and saves a draft through the bridge, proves that Save did not activate it, selects the exact saved revision, and captures its native window. All data and pairing credentials are synthetic and temporary; no input driver, network receiver or production profile store is used by this test. Linux package verification runs under Xvfb with the native X11 Qt platform.
 
-For isolated macOS WebKit QA, run `bash tools/workspace-ui-tests/build-macos.sh`, then launch the generated app with `THUMBLE_WORKSPACE_QA_DIR` pointing to a disposable directory. This uses the production bridge and real store with no input device. The shipping receiver continues using its actual native input loop.
+For isolated macOS WebKit QA, run `bash tools/workspace-ui-tests/build-macos.sh`, then launch the generated app with `THUMBLE_WORKSPACE_QA_DIR` pointing to a disposable directory. This uses the production bridge and real store with no input device. Add `THUMBLE_WORKSPACE_QA_PROBE=1` to have it visit each page through WebKit, print what rendered and exit (0 when every page opened). The shipping receiver continues using its actual native input loop.
 
 ## Verification recorded during implementation
 
