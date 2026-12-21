@@ -60,7 +60,8 @@ test('every acquisition page is discoverable and its local links and fragments r
     const html = pages.get(route);
     assert.equal((html.match(/<h1\b/g)||[]).length, 1);
     assert.ok(html.includes(`rel="canonical" href="https://thumble.io${route}"`));
-    assert.match(html, /coming soon/);
+    assert.ok(html.includes('href="https://apps.apple.com/app/thumble-phone-gamepad/id6826421489"'), `missing App Store link: ${route}`);
+    assert.doesNotMatch(html, /coming soon/i);
     for (const match of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(match[1]);
   }
   for (const [route,html] of pages) {
