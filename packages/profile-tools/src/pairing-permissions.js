@@ -9,6 +9,8 @@ export function privateWindowsAcl(value) {
     rule.type === 'Deny' || (rule.type === 'Allow' && [value.sid, 'S-1-5-18'].includes(rule.sid) && rule.inherited === false));
 }
 
+export const windowsAclTimeout = 20000;
+
 export async function checkWindowsPairingFile(path) {
   // Fixed script; the path is data in a child-only environment variable.
   const script = `$ErrorActionPreference='Stop'; $acl=Get-Acl -LiteralPath $env:THUMBLE_PAIRING_FILE; $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $rules=@($acl.Access | ForEach-Object { @{sid=$_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value;type=$_.AccessControlType.ToString();inherited=$_.IsInherited} }); @{sid=$sid;owner=$acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value;protected=$acl.AreAccessRulesProtected;rules=$rules} | ConvertTo-Json -Compress -Depth 5`;
@@ -16,9 +18,14 @@ export async function checkWindowsPairingFile(path) {
   // A Node process launched from pwsh 7 inherits its module path. Windows
   // PowerShell must load its own framework modules rather than the pwsh copies.
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'));
+  // A cold Windows PowerShell start (first run, Defender scan, busy CI image)
+  // can take well over 5 s before it even reads the ACL.
   const { stdout } = await promisify(execFile)(join(folder, 'powershell.exe'),
-    ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 5000, maxBuffer: 65536,
-      env: { ...env, PSModulePath: join(folder, 'Modules'), THUMBLE_PAIRING_FILE: path } });
+    ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: windowsAclTimeout, maxBuffer: 65536,
+      env: { ...env, PSModulePath: join(folder, 'Modules'), THUMBLE_PAIRING_FILE: path } }).catch(error => {
+    if (error.killed) throw Object.assign(Error(`Windows PowerShell did not report the pairing file's permissions within ${windowsAclTimeout / 1000} s.`), { cause: error });
+    throw error;
+  });
   const acl = JSON.parse(stdout.replace(/^\uFEFF/, '').trim());
   if (!privateWindowsAcl(acl)) throw Object.assign(Error('Pairing file is not private'), { acl });
 }
