@@ -2,8 +2,7 @@
 # after direct gesture capture incorrectly selected AXTextField for labelled buttons.
 # Prerequisite: build/mobile-smoke-session.json (written by tools/mobile/ios-smoke.mjs) names the app and simulator.
 # Side effects: reinstalls com.thumble.ios on that simulator.
-version: 3
-requires: { platform: [ios] }
+# No version/requires keys: CI pins argent 0.32.0, which rejects them.
 steps:
   - script: { path: ../../tools/mobile/clean-install.mjs, timeout: 60000 }
   - launch: com.thumble.ios
