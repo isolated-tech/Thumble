@@ -84,10 +84,15 @@ export function assertSmokeReport(report, name = 'qa-ios-release-launch') {
   }
 }
 
+// An optional `when` block whose guard didn't hold is skipped with its steps; nothing else may skip.
+const optionalSkip = step => step.status === 'skip' &&
+  ((step.kind === 'when' && /^condition not met/.test(step.reason ?? '')) || step.reason === 'when block skipped');
+
 export function assertJourneyReport(report, name) {
+  const skipped = Array.isArray(report.steps) ? report.steps.filter(optionalSkip).length : 0;
   if (report.ok !== true || report.e2eTest !== name || !Array.isArray(report.steps) || report.steps.length < 3 ||
-      report.passed !== report.steps.length || report.steps.some(step => step.status !== 'pass' || step.reason ||
-        (step.kind !== 'idle' && (step.warning || step.warnings?.length)))) {
+      report.passed + skipped !== report.steps.length || report.steps.some(step => optionalSkip(step) ? false :
+        step.status !== 'pass' || step.reason || (step.kind !== 'idle' && (step.warning || step.warnings?.length)))) {
     throw Error('UI journey did not pass every recorded requirement.');
   }
   // Idle can report cosmetic movement (e.g. a fading scroll indicator). Screen
