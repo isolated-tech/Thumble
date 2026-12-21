@@ -15,7 +15,7 @@ import { requestOrientation } from './orientation';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { TouchController, xboxProfile, modifierPrefix, controlDisplay, adaptLayout } from '@tapping/controller';
+import { TouchController, xboxProfile, modifierPrefix, controlDisplay, adaptLayout, wingsGlance } from '@tapping/controller';
 import WingsGlance from './WingsGlance';
 
 const glyph = { up: '↑', down: '↓', left: '←', right: '→', back: '▧', start: '≡' };
@@ -237,7 +237,7 @@ function Screen({ tour = false }) {
         onResponderRelease={() => { chatTouches.current.clear(); controller.releaseAll(); }} onResponderTerminate={() => { chatTouches.current.clear(); controller.releaseAll(); }}>
         {size.width > 0 && activeProfile.controls.map(control => <Control key={`${cloudSelection ? `cloud-${cloudSelection.profile.id}-${cloudSelection.revision}` : layout.revision}-${wings ? 'wings' : 'own'}-${control.id}`} control={control} size={size} visuals={visuals} onAccessiblePress={accessiblePress} profile={activeProfile} prefix={prefix} chatState={chat.state} />)}
       </View>
-      <ControllerChat chat={chat} network={network} top={insets.top + (hasChatControl ? 8 : 52)} />
+      {!wings && <ControllerChat chat={chat} network={network} top={insets.top + (hasChatControl ? 8 : 52)} />}
       {/* Chat sits in the reserved top-centre slot and the menu in the reserved
           top-right corner, so neither covers a control; the pill sits below. */}
       <View style={[s.chrome, { top: insets.top + 6, left: insets.left + 8, right: insets.right + 8 }]} pointerEvents="box-none">
@@ -253,6 +253,9 @@ function Screen({ tour = false }) {
           onChat={chat.toggle} onPair={() => { controller.releaseAll(); router.push({ pathname: '/pair', params: { scan: '1' } }); }}
           onEditLabels={() => { controller.releaseAll(); router.push('/layout-editor'); }} onPillLayout={setPill} />
       </View>}
+      {/* In Wings the top centre belongs to the glance cards: the composer opens just
+          below them and above them in paint order, leaving their Chat button free for dictation. */}
+      {wings && <ControllerChat chat={chat} network={network} top={insets.top + (wingsGlance.left.y + wingsGlance.left.height) * size.height + 8} />}
       {!wings && <View style={[s.pillRow, { top: insets.top + (hasChatControl ? 8 : 50), left: insets.left, right: insets.right }, coach && landscape && focused && !connected && { opacity: 0 }]} pointerEvents={coach && landscape && focused && !connected ? 'none' : 'box-none'}>
         <Pressable accessibilityRole="button" testID="controller-connection"
           accessibilityLabel={connected ? `Computer connected${network.rtt != null ? `, ${network.rtt} millisecond round trip` : ''}` : connecting ? 'Connecting to computer' : 'Computer disconnected'}

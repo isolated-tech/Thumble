@@ -2,8 +2,11 @@
 # Prerequisites: a debug or release build on an "iPhone Duo" simulator (the
 # devicepool foldable). Works from a clean install (first-run setup is skipped
 # with "Later") or from an install that already reaches the controller.
-# Side effects: marks welcome and the tour as seen; no pairing, no purchase.
-# Checks: open = Wings glance cards (layout card + Chat); closed = standard
+# Side effects: marks welcome and the tour as seen; answers the first-run
+# microphone prompt with "Don't Allow"; no pairing, no purchase.
+# Checks: open = Wings glance cards (layout card + Chat), and Chat's composer
+# opens clear of the cards (its Cancel used to sit under the right card and
+# open the layout editor instead); closed = standard
 # layout with the floating connection pill and no glance cards; reopen = Wings.
 version: 3
 requires:
@@ -84,6 +87,30 @@ steps:
   - assert:
       visible:
         id: wings-chat
+  - echo: Chat opens below the cards, not under them
+  - tap:
+      id: wings-chat
+  # Chat starts dictation; a fresh install asks for the microphone once.
+  - when:
+      visible:
+        text:
+          equals: Don’t Allow
+    steps:
+      - tap:
+          text:
+            equals: Don’t Allow
+  - await:
+      visible:
+        id: chat-draft
+      timeout: 10000
+  - tap:
+      id: chat-cancel
+  - await:
+      hidden:
+        id: controller-chat
+  - assert:
+      visible:
+        id: wings-glance-layout
   - echo: Closed — standard layout on the cover screen
   - fold: closed
   - await:
