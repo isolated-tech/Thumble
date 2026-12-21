@@ -14,6 +14,15 @@ npm run mobile:smoke:ios -- --device SIMULATOR_UDID
 
 The test waits for Welcome, checks that the screen settles, and verifies that Welcome is still visible. `--device` accepts any iPhone simulator by UDID, whatever its name, such as the `isobot-*` simulators isobot's release train leases. `--production-app PATH` tests the production JavaScript and assets of a device build (an `.app` from an archive or IPA of the same commit) in the Release simulator build, as `prepare` does with its IPA. The runner saves two reports and a receipt in `build/mobile-smoke`. It builds from a clean Git snapshot. For local diagnostics, `--allow-dirty --sim-app /path/to/Thumble.app` can exercise a prebuilt Release simulator app. That receipt cannot authorize a release.
 
+## Releases through isobot
+
+Since 2026-12-21, store builds ship through isobot's release trains (`train` and `playTrain` for this repo in isobot's `runner/config/isobot.json`):
+
+- **iOS:** each train opens a **Ship x.y.z** issue, waits an hour (add `isobot:stop` or close the issue to hold it), then runs `npm ci`, `npm run mobile:check`, `expo prebuild` with the release provenance, `pod install`, and an archive. It checks the archive's version and `ThumbleSource*` provenance against the shipped commit. If files the gate covers changed since its last pass, it runs `tools/mobile/ios-smoke.mjs` on the archived app on a leased simulator. Then it uploads to TestFlight ("Beta Testers", https://testflight.apple.com/join/5pwDywvC). The weekly App Store release (Tuesdays) submits the latest beta with a 7-day phased release.
+- **Android:** isobot dispatches [android-play-release.yml](../../.github/workflows/android-play-release.yml), which builds, signs with the upload key in the `google-play` environment, and uploads to Play.
+
+The manual path below still works for an urgent or one-off build.
+
 ## Prepare and submit iOS
 
 Use a clean committed checkout, an authenticated EAS session with iOS signing configured, and authenticated `asc` CLI credentials. Choose a new output directory under `build/` for each attempt. The production iOS config requires the provenance supplied by `prepare`.
