@@ -631,9 +631,16 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
                                                lease=paused['lease'], state=NEUTRAL.__dict__)))
             await self.receive(socket, 'ack')
             self.assertFalse(self.server.session.enabled)
-            await asyncio.sleep(0.3)
-            status = json.loads((self.server.profiles.directory / 'receiver-status.json').read_bytes())
-            self.assertTrue(status['ready'])
+            # The status file is written off the socket's path; on a slow runner it can
+            # land well after the ack, so wait for it rather than sleeping a fixed time.
+            path = self.server.profiles.directory / 'receiver-status.json'
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + 5
+            while True:
+                status = json.loads(path.read_bytes()) if path.exists() else {}
+                if status.get('ready') or loop.time() > deadline: break
+                await asyncio.sleep(0.05)
+            self.assertTrue(status.get('ready'), status)
             self.assertEqual(status['revision'], 1)
         await asyncio.wait_for(self.ready.get(), 3)
         async with connect(self.url, ssl=self.client_context, proxy=None) as socket:
