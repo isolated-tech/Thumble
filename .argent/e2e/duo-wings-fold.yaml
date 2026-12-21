@@ -14,6 +14,11 @@ requires:
 steps:
   - launch: com.thumble.ios
   - fold: open
+  # On a fresh install the first fold can leave the app in the background
+  # ("no app is foreground"); bring it to the front without restarting it.
+  - tool: launch-app
+    args:
+      bundleId: com.thumble.ios
   # Debug dev client only: a clean install opens Expo's launcher, then its
   # one-time developer-menu intro. Release builds skip both blocks.
   - when:
@@ -123,6 +128,12 @@ steps:
   - assert:
       visible:
         id: controller-connection
+  # The pill sits in the gap between LB and RB; it used to be centred on the
+  # screen and cover RB's left edge on the narrow cover screen.
+  - assert:
+      visible:
+        text:
+          equals: RB
   - echo: Reopened — Wings again
   - fold: open
   - await:

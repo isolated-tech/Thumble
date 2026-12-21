@@ -15,7 +15,7 @@ import { requestOrientation } from './orientation';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { TouchController, xboxProfile, modifierPrefix, controlDisplay, adaptLayout, wingsGlance } from '@tapping/controller';
+import { TouchController, xboxProfile, modifierPrefix, controlDisplay, adaptLayout, wingsGlance, centreGap } from '@tapping/controller';
 import WingsGlance from './WingsGlance';
 
 const glyph = { up: '↑', down: '↓', left: '←', right: '→', back: '▧', start: '≡' };
@@ -115,6 +115,10 @@ function Screen({ tour = false }) {
   // An open foldable gets the Wings arrangement of the standard layout; closing
   // it shrinks the canvas and the same profile falls back to its own frames.
   const { profile: activeProfile, wings } = useMemo(() => adaptLayout(renderedProfile, size), [renderedProfile, size]);
+  // The pill sits in the free gap between the top controls, not at the screen's
+  // centre: the Xbox gap between LB and RB is off-centre and narrow on small screens.
+  const pillTop = hasChatControl ? 8 : 50;
+  const pillGap = useMemo(() => centreGap(activeProfile, size, { y: pillTop, height: 32 }), [activeProfile, size, pillTop]);
   const [visuals] = useState(() => new Map());
   const [prefix, setPrefix] = useState('');
   const [focused, setFocused] = useState(false);
@@ -256,15 +260,15 @@ function Screen({ tour = false }) {
       {/* In Wings the top centre belongs to the glance cards: the composer opens just
           below them and above them in paint order, leaving their Chat button free for dictation. */}
       {wings && <ControllerChat chat={chat} network={network} top={insets.top + (wingsGlance.left.y + wingsGlance.left.height) * size.height + 8} />}
-      {!wings && <View style={[s.pillRow, { top: insets.top + (hasChatControl ? 8 : 50), left: insets.left, right: insets.right }, coach && landscape && focused && !connected && { opacity: 0 }]} pointerEvents={coach && landscape && focused && !connected ? 'none' : 'box-none'}>
+      {!wings && <View style={[s.pillRow, { top: insets.top + pillTop }, pillGap ? { left: insets.left + 8 + pillGap.x, width: pillGap.width } : { left: insets.left, right: insets.right }, coach && landscape && focused && !connected && { opacity: 0 }]} pointerEvents={coach && landscape && focused && !connected ? 'none' : 'box-none'}>
         <Pressable accessibilityRole="button" testID="controller-connection"
           accessibilityLabel={connected ? `Computer connected${network.rtt != null ? `, ${network.rtt} millisecond round trip` : ''}` : connecting ? 'Connecting to computer' : 'Computer disconnected'}
           accessibilityHint={connected ? undefined : 'Scan your computer’s QR code to connect'} disabled={connected || connecting}
           onPress={() => { controller.releaseAll(); router.push({ pathname: '/pair', params: { scan: '1' } }); }}
-          onLayout={event => { const l = event.nativeEvent.layout; setPill({ x: insets.left + l.x, y: insets.top + (hasChatControl ? 8 : 50) + l.y, width: l.width, height: l.height }); }}
+          onLayout={event => { const l = event.nativeEvent.layout; setPill({ x: (pillGap ? insets.left + 8 + pillGap.x : insets.left) + l.x, y: insets.top + pillTop + l.y, width: l.width, height: l.height }); }}
           style={({ pressed }) => [s.pill, pressed && s.pressed]}>
           <View style={[s.lamp, { backgroundColor: connected ? '#30D158' : connecting ? '#FFD60A' : '#8E8E93' }]} />
-          <Text style={s.pillText}>{connected ? (network.rtt != null ? `Computer · ${network.rtt} ms` : 'Computer connected') : connecting ? 'Connecting…' : 'Not connected · tap to pair'}</Text>
+          <Text numberOfLines={1} style={s.pillText}>{pillLabel({ connected, connecting, rtt: network.rtt ?? null, room: pillGap?.width ?? Infinity })}</Text>
         </Pressable>
       </View>}
       {coach && landscape && focused && setup.loaded && <Tour state={setup} save={saveSetup} connected={connected} connecting={connecting} rtt={network.rtt ?? null} pill={pill} onRelease={() => controller.releaseAll()} />}
@@ -301,6 +305,14 @@ function Screen({ tour = false }) {
 }
 
 export default function ControllerScreen({ tour = false }) { return <SafeAreaProvider><Screen tour={tour} /></SafeAreaProvider>; }
+
+/** The pill's words, shortened when the gap it sits in is narrow. Widths are
+ * estimates for 12 pt bold plus the lamp and padding (about 5.6 pt a character). */
+export function pillLabel({ connected, connecting, rtt, room }) {
+  const full = connected ? (rtt != null ? `Computer · ${rtt} ms` : 'Computer connected') : connecting ? 'Connecting…' : 'Not connected · tap to pair';
+  if (39 + full.length * 5.6 <= room) return full;
+  return connected ? (rtt != null ? `${rtt} ms` : 'Connected') : connecting ? 'Connecting…' : 'Tap to pair';
+}
 
 export const controllerStyles = StyleSheet.create({
   chrome: { position: 'absolute', height: 40 },

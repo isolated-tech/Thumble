@@ -62,3 +62,20 @@ export function layoutIssueText(issue, profile) {
   if (issue.code === 'obscured_control' && first) return `${layoutControlName(first)} covers the ${/Chat/.test(issue.message) ? 'Chat' : 'Thumble menu'} button at the top. Move it down.`;
   return issue.message;
 }
+
+/** The free horizontal span around the canvas centre within a horizontal band
+ * (e.g. where the connection pill sits), in canvas points, keeping `margin`
+ * clear of every control. Null when a control covers the centre itself. */
+export function centreGap(profile, viewport, band, margin = 8) {
+  if (!validViewport(viewport)) return null;
+  const centre = viewport.width / 2;
+  let left = 0, right = viewport.width;
+  for (const control of profile.controls) {
+    const box = area(control, viewport);
+    if (box.y >= band.y + band.height || box.y + box.height <= band.y) continue;
+    if (box.x + box.width <= centre) left = Math.max(left, box.x + box.width + margin);
+    else if (box.x >= centre) right = Math.min(right, box.x - margin);
+    else return null;
+  }
+  return right > left ? { x: left, width: right - left } : null;
+}
