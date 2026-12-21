@@ -43,13 +43,23 @@ def editable(entry):
     return not entry.get('cloudSource') and (entry.get('desktopEdited') is True or entry.get('phoneEdited') is True)
 
 
+def origin(entry):
+    """Where a controller came from, when the store records it. Built-in versus made on
+    this computer (agents, ConsolePort sync) is left to the companion, which knows the ids."""
+    if entry.get('cloudSource') is not None:
+        return 'account'
+    if entry.get('phoneEdited') is True:
+        return 'phone'
+    return 'desktop' if entry.get('desktopEdited') is True else None
+
+
 class WorkspaceProfiles:
     def __init__(self, store):
         self.store = store
 
     def snapshot(self):
         data = self.store.read()
-        return dict(profiles=[dict(profile=deepcopy(e['profile']), revision=e['revision'], editable=editable(e)) for e in data['profiles']],
+        return dict(profiles=[dict(profile=deepcopy(e['profile']), revision=e['revision'], editable=editable(e), origin=origin(e)) for e in data['profiles']],
                     active=deepcopy(data.get('active')), activationRevision=(data.get('active') or {}).get('revision', 0))
 
     def save(self, profile, expected, viewport):

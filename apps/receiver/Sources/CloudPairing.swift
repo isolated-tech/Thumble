@@ -65,6 +65,8 @@ private final class PairingRedirectPolicy: NSObject, URLSessionTaskDelegate {
     private var invitation: String?
     var onStatus: ((String) -> Void)?
     var onSharing: ((Bool) -> Void)?
+    /// When sharing ends (nil when stopped), for the popover's countdown.
+    var onSharingEnds: ((Date?) -> Void)?
 
     init(network: URLSession? = nil, authorization: ((URL) async throws -> URL)? = nil, heartbeatInterval: Duration = .seconds(10)) {
         self.network = network ?? URLSession(configuration: .ephemeral, delegate: PairingRedirectPolicy(), delegateQueue: nil)
@@ -106,6 +108,7 @@ private final class PairingRedirectPolicy: NSObject, URLSessionTaskDelegate {
                     return
                 }
                 receiverId = id; publisherToken = token; expiresAt = expiry; sequence = 0
+                onSharingEnds?(Date(timeIntervalSince1970: expiry / 1000))
                 operation = nil; authentication = nil
                 publish()
                 heartbeat = Task { [weak self] in
@@ -184,7 +187,7 @@ private final class PairingRedirectPolicy: NSObject, URLSessionTaskDelegate {
         authentication?.cancel(); authentication = nil
         heartbeat?.cancel(); heartbeat = nil; publication?.cancel(); publication = nil; publishingInvitation = nil
         receiverId = nil; publisherToken = nil; expiresAt = 0
-        onSharing?(false); onStatus?("ChatGPT pairing sharing stopped")
+        onSharingEnds?(nil); onSharing?(false); onStatus?("ChatGPT pairing sharing stopped")
         if let id, let token { Task { _ = try? await request("v1/receiver-pairing/\(id)", method: "DELETE", token: token) } }
     }
     private func request(_ path: String, method: String = "GET", token: String? = nil, body: [String: Any]? = nil, form: [String: String]? = nil) async throws -> [String: Any] {

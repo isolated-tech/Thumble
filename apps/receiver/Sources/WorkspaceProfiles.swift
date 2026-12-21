@@ -20,6 +20,15 @@ enum WorkspaceProfiles {
     static func editable(_ entry: [String: Any]) -> Bool {
         entry["cloudSource"] == nil && (entry["desktopEdited"] as? Bool == true || entry["phoneEdited"] as? Bool == true)
     }
+    /// Where a controller came from, for the companion's filters: account, phone, desktop or builtin.
+    /// Where a controller came from, when the store records it. Built-in versus made on
+    /// this computer (agents, ConsolePort sync) is left to the companion, which knows the
+    /// built-in ids.
+    static func origin(_ entry: [String: Any]) -> Any {
+        if entry["cloudSource"] != nil { return "account" }
+        if entry["phoneEdited"] as? Bool == true { return "phone" }
+        return entry["desktopEdited"] as? Bool == true ? "desktop" : NSNull()
+    }
     static func snapshot(_ directory: URL) throws -> [String: Any] {
         let store = try ProfileCatalog.read(directory)
         let entries = store["profiles"] as? [[String: Any]] ?? []
@@ -28,7 +37,7 @@ enum WorkspaceProfiles {
             try CloudProfile.validate(profile)
         }
         let active = store["active"] as? [String: Any]
-        return ["profiles": entries.map { ["profile": $0["profile"]!, "revision": $0["revision"]!, "editable": editable($0)] },
+        return ["profiles": entries.map { ["profile": $0["profile"]!, "revision": $0["revision"]!, "editable": editable($0), "origin": origin($0)] },
                 "active": active as Any? ?? NSNull(), "activationRevision": ProfileCatalog.revision(active?["revision"]) ?? 0]
     }
     static func transaction(_ directory: URL, _ operation: (inout [String: Any]) throws -> Void) throws {

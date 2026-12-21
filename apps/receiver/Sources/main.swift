@@ -15,15 +15,11 @@ import SwiftUI
     private var ticker: Timer?
     private var ticks = 0
     private var observation: AnyCancellable?
-    private lazy var settings = HostedWindow(title: "Thumble Settings", size: NSSize(width: 640, height: 440), resizable: true, autosave: "ThumbleSettings") {
+    private lazy var settings = HostedWindow(title: "Thumble Settings", size: NSSize(width: 820, height: 560), resizable: true, autosave: "ThumbleSettingsPanes") {
         SettingsView(model: model, selection: settingsSelection)
     }
-    private lazy var layouts = HostedWindow(title: "Layouts", size: NSSize(width: 460, height: 400), resizable: true, autosave: "ThumbleLayouts") {
-        LayoutsView(model: model)
-    }
-    private lazy var diagnostics = HostedWindow(title: "Diagnostics", size: NSSize(width: 460, height: 560), resizable: true, autosave: "ThumbleDiagnostics") {
-        DiagnosticsView(model: model)
-    }
+    /// Faster snapshots while the popover is open, so the live input preview keeps up.
+    private var liveTicker: Timer?
     private var tour: NSPanel?
     private var studio: WorkspaceWindow!
     private var workspaceRunning = false
@@ -32,9 +28,10 @@ import SwiftUI
         installMainMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "gamecontroller", accessibilityDescription: "Thumble Wi-Fi controller")
+            let image = NSImage(systemSymbolName: "gamecontroller", accessibilityDescription: "gamecontroller")
             image?.isTemplate = true
             button.image = image
+            button.setAccessibilityLabel("Thumble Receiver")
             button.target = self; button.action = #selector(togglePopover)
             statusDot.wantsLayer = true
             statusDot.layer?.cornerRadius = 3.5
@@ -57,7 +54,8 @@ import SwiftUI
             self?.model.clearInvitation(); self?.cloudPairing.receiverUnavailable()
         } }
         cloudPairing.onStatus = { [weak self] message in self?.model.statusMessage = message }
-        cloudPairing.onSharing = { [weak self] sharing in self?.model.sharing = sharing }
+        cloudPairing.onSharing = { [weak self] sharing in self?.model.sharing = sharing; if !sharing { self?.model.sharingEnds = nil } }
+        cloudPairing.onSharingEnds = { [weak self] date in self?.model.sharingEnds = date }
         observation = model.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { self?.updateStatusDot(); self?.reanchorPopover() } }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         installStudio()
@@ -79,8 +77,9 @@ import SwiftUI
         model.pairThroughChatGPT = { [weak self] in self?.sharePairing() }
         model.stopChatGPTPairing = { [weak self] in self?.stopSharing() }
         model.chooseWoWFolder = { [weak self] in self?.chooseWoWFolder() }
-        model.openLayouts = { [weak self] in self?.popover.performClose(nil); self?.model.reloadLayouts(); self?.layouts.show() }
-        model.openDiagnostics = { [weak self] in self?.popover.performClose(nil); self?.diagnostics.show() }
+        model.openLayouts = { [weak self] in self?.showSettings(.layouts) }
+        model.openDiagnostics = { [weak self] in self?.showSettings(.diagnostics) }
+        model.openSettingsPane = { [weak self] pane in self?.showSettings(pane) }
         model.openStudio = { [weak self] in self?.popover.performClose(nil); self?.studio?.show() }
         model.openSettings = { [weak self] in self?.openSettings(nil) }
         model.replayTour = { [weak self] in self?.showTour() }
@@ -119,6 +118,12 @@ import SwiftUI
         }
     }
     private func updateStatusDot() {
+        if let button = statusItem.button, button.image?.accessibilityDescription != model.statusSymbol {
+            let image = NSImage(systemSymbolName: model.statusSymbol, accessibilityDescription: model.statusSymbol)
+            image?.isTemplate = true
+            button.image = image
+            button.setAccessibilityLabel("Thumble Receiver")
+        }
         guard let color = model.statusDot else { statusDot.isHidden = true; return }
         statusDot.layer?.backgroundColor = color.cgColor
         statusDot.isHidden = false
@@ -166,18 +171,31 @@ import SwiftUI
         // The status item is laid out on the next run-loop pass.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.showPopover() }
     }
-    func popoverWillShow(_ notification: Notification) { popoverClosing = false }
-    func popoverWillClose(_ notification: Notification) { popoverClosing = true }
+    func popoverWillShow(_ notification: Notification) {
+        popoverClosing = false
+        liveTicker?.invalidate()
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.model.receiver?.connected == true { self?.refresh() } }
+        }
+        RunLoop.main.add(timer, forMode: .common); liveTicker = timer
+    }
+    func popoverWillClose(_ notification: Notification) { popoverClosing = true; liveTicker?.invalidate(); liveTicker = nil }
     func popoverDidClose(_ notification: Notification) { model.showCodeWhileWaiting = false }
     @objc private func openSettings(_ sender: Any?) {
         popover.performClose(nil)
+        settings.show()
+    }
+    private func showSettings(_ pane: SettingsPane) {
+        popover.performClose(nil)
+        settingsSelection.pane = pane
+        if pane == .layouts { model.reloadLayouts() }
         settings.show()
     }
     private func showTour() {
         popover.performClose(nil)
         if let tour { NSApp.activate(ignoringOtherApps: true); tour.makeKeyAndOrderFront(nil); return }
         let state = SetupTourState()
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 680, height: 460), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 760, height: 500), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         panel.title = "Set up Thumble"
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
@@ -242,6 +260,8 @@ import SwiftUI
         if !value.isEmpty, let path = ProcessInfo.processInfo.environment["TAPPING_INVITATION_FILE"] { FileManager.default.createFile(atPath: path, contents: Data(value.utf8), attributes: [.posixPermissions: 0o600]) }
     }
     private func sharePairing() {
+        // Hidden behind FeatureFlags.chatGPTPairing; the cloud side stays deployed.
+        guard FeatureFlags.chatGPTPairing else { return }
         // The settings window anchors the sign-in sheet and shows sharing status.
         popover.performClose(nil)
         settingsSelection.pane = .phone
@@ -283,8 +303,25 @@ import SwiftUI
             var pairing: [String: Any]?
             if let data = try? Data(contentsOf: directory.appendingPathComponent("pairing-code.json")), data.count < 262144,
                let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let expires = value["expiresAt"] as? Double, expires > Date().timeIntervalSince1970*1000 { pairing = value }
-            return ["platform": "macOS", "receiver": ["running": self.workspaceRunning, "connected": false, "ready": false, "detail": self.model.statusMessage],
+               let expires = value["expiresAt"] as? Double, expires > Date().timeIntervalSince1970*1000,
+               let png = value["png"] as? String {
+                // Only what the page shows. The file's updatedAt heartbeat changes every few
+                // seconds and would make the page redraw (and lose its scroll) each time.
+                pairing = ["png": png, "expiresAt": expires]
+            }
+            // Display only: what the controller holds (for the live preview), whether a phone is
+            // remembered, what needs the person, ChatGPT sharing and
+            // which hidden features are on. No secrets or paths.
+            let snapshot = self.model.receiver, held = snapshot?.connected == true ? snapshot!.held : PadState.neutral
+            let attention: Any = [.accessNeeded, .unavailable].contains(self.model.phase) ? "access" as Any : self.model.phase == .planNeeded ? "plan" as Any : NSNull()
+            return ["platform": "macOS",
+                    "input": ["buttons": held.buttons, "lt": held.lt, "rt": held.rt, "lx": held.lx, "ly": held.ly, "rx": held.rx, "ry": held.ry],
+                    "phone": ["remembered": snapshot?.rememberedPhone == true, "paused": snapshot?.paused == true, "transport": snapshot?.transport as Any? ?? NSNull(),
+                              "lastInputMs": snapshot?.lastInputAge.map { Int($0 * 1000) } as Any? ?? NSNull()],
+                    "attention": attention, "keysAccess": AXIsProcessTrusted(),
+                    "features": ["chatgptPairing": FeatureFlags.chatGPTPairing],
+                    "sharing": ["active": self.model.sharing, "endsAt": self.model.sharingEnds.map { $0.timeIntervalSince1970 * 1000 } as Any? ?? NSNull()],
+                    "receiver": ["running": self.workspaceRunning, "connected": false, "ready": false, "detail": self.model.statusMessage],
                     "pairing": pairing as Any? ?? NSNull(), "sync": ["detail": self.model.consolePortStatus],
                     "settings": ["syncEnabled": !UserDefaults.standard.bool(forKey: "consolePortSyncDisabled"), "startAtLogin": SMAppService.mainApp.status == .enabled,
                                  "wowPaths": UserDefaults.standard.string(forKey: "consolePortWoWFolder").map { [$0] } ?? []]]
@@ -300,6 +337,9 @@ import SwiftUI
                 NSPasteboard.general.clearContents(); NSPasteboard.general.setString(self.model.invitation, forType: .string)
             case "choose-wow-folder": self.chooseWoWFolder()
             case "setup-driver": self.enableControllerAccess()
+            case "pair-chatgpt": self.sharePairing()
+            case "stop-chatgpt": self.stopSharing()
+            case "new-code": self.receiver.refreshInvitation()
             default: break
             }
         }

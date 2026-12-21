@@ -3,7 +3,7 @@ import WebKit
 import ServiceManagement
 
 /// One locally bundled UI; the bridge never loads a remote page with authority.
-@MainActor final class WorkspaceWindow: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+@MainActor final class WorkspaceWindow: NSObject, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
     private(set) var window: NSWindow!
     private var web: WKWebView!
     private var entry: URL!
@@ -17,12 +17,13 @@ import ServiceManagement
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(self, name: "workspace")
+        if ProcessInfo.processInfo.environment["THUMBLE_WORKSPACE_QA_PROBE"] == "1" { config.userContentController.addUserScript(WKUserScript(source: "window.__qaErrors=[];addEventListener(\"error\",e=>__qaErrors.push(String(e.message)+\" \"+e.filename+\":\"+e.lineno));addEventListener(\"unhandledrejection\",e=>__qaErrors.push(\"rejection: \"+String(e.reason)))", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.isInspectable = ProcessInfo.processInfo.environment["THUMBLE_WORKSPACE_INSPECT"] == "1"
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 860), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "Thumble Studio"; window.minSize = NSSize(width: 960, height: 650)
-        window.contentView = web; window.center(); window.isReleasedWhenClosed = false
+        window.title = "Thumble"; window.minSize = NSSize(width: 960, height: 650)
+        window.contentView = web; window.center(); window.isReleasedWhenClosed = false; window.delegate = self
         entry = Bundle.main.resourceURL?.appendingPathComponent("Workspace/index.html")
         if let entry, FileManager.default.fileExists(atPath: entry.path) {
             web.loadFileURL(entry, allowingReadAccessTo: entry.deletingLastPathComponent())
@@ -31,7 +32,18 @@ import ServiceManagement
             error.frame = NSRect(x: 28, y: 28, width: 600, height: 70); window.contentView = error
         }
     }
-    func show() { NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil) }
+    /// Thumble shows in the Dock only while this window is open; the receiver itself
+    /// stays a menu-bar app.
+    func show() {
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
+    }
+    /// QA only: read back what the page rendered (tools/workspace-ui-tests).
+    func probe(_ script: String, completion: @escaping @Sendable (Any?, Error?) -> Void) { web.evaluateJavaScript(script, completionHandler: completion) }
+    func windowWillClose(_ notification: Notification) {
+        guard ProcessInfo.processInfo.environment["THUMBLE_WORKSPACE_QA_DIR"] == nil else { return }
+        DispatchQueue.main.async { NSApp.setActivationPolicy(.accessory) }
+    }
     func confirmQuit(_ completion: @escaping (Bool) -> Void) {
         web.evaluateJavaScript("Boolean(window.thumbleHasUnsavedChanges?.())") { value, error in
             if value as? Bool == true || error != nil {
@@ -68,7 +80,7 @@ import ServiceManagement
                     if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                 }
                 extra = receiverState()
-            case "disconnect", "forget", "retry", "setup-driver", "copy-pairing", "choose-wow-folder":
+            case "disconnect", "forget", "retry", "setup-driver", "copy-pairing", "choose-wow-folder", "pair-chatgpt", "stop-chatgpt", "new-code":
                 try action(operation, payload); extra = receiverState()
             default: throw ProfileCatalog.Failure.invalid
             }

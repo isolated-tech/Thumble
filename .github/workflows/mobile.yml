@@ -58,9 +58,9 @@ jobs:
         if: runner.environment != 'self-hosted'
         run: sudo xcodebuild -runFirstLaunch
       # The mini's Xcode is already first-launched; select it without sudo.
-      - name: Select Xcode 27.2 (mini)
+      - name: Select Xcode 27.3 (mini)
         if: runner.environment == 'self-hosted'
-        run: '"$HOME/ci-hooks/select-xcode.sh" 27.2'
+        run: '"$HOME/ci-hooks/select-xcode.sh" 27.3'
       - name: Record toolchain
         run: |
           echo "Runner: $RUNNER_NAME ($RUNNER_ENVIRONMENT)"
