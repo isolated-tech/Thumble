@@ -30,7 +30,7 @@ AI generation, save and deliver tools are disabled. Agents cannot send gameplay 
 - [Terms](https://thumble.io/terms)
 - [Sitemap](https://thumble.io/sitemap.xml)
 
-Public pages support Accept: text/markdown at their canonical URLs. The Mac receiver is available, Thumble for Android is on Google Play, and the iPhone app is coming soon. Do not promise an iPhone release date or that every game works.
+Public pages support Accept: text/markdown at their canonical URLs. The Mac receiver is available, Thumble for Android is on Google Play, and the iPhone app is on the App Store (https://apps.apple.com/app/thumble-phone-gamepad/id6826421489). Do not promise that every game works.
 
 ## Developer quick start
 - [Free synthetic sandbox](https://thumble.io/v1/sandbox): no signup, key or OAuth; fixed read-only sample data.

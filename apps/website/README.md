@@ -15,9 +15,9 @@ clearly labeled WoW sections of `/docs`.
 
 Plans: Weekly $0.99 and Yearly $29.99 with 7-day free trials, Lifetime $49.99;
 App Store-only Family plans $1.99 / $49.99 / $89.99. Thumble for Android links to
-Google Play (`com.thumble.android`); the iPhone app is marked coming soon and its
-badge links to its App Store listing with a "Coming soon" tag until the app is
-public. Weekly and Yearly are auto-renewing subscriptions; `terms.html` and
+Google Play (`com.thumble.android`); the iPhone app links to its App Store listing
+(`https://apps.apple.com/app/thumble-phone-gamepad/id6826421489`, live since
+December 2026). Weekly and Yearly are auto-renewing subscriptions; `terms.html` and
 `privacy.html` describe subscriptions, trials and Lifetime (updated November 12,
 2026). AI controller generation is disabled.
 
