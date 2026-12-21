@@ -59,7 +59,7 @@ export default function ControllerChat({ chat, network, top }) {
     <View style={s.toolbar}>
       <Pressable accessibilityRole="button" accessibilityLabel="Chat channel and speech options" onPress={() => chat.setOptions(!chat.options)} style={s.tool}><Text style={s.action}>{channels.find(([value]) => value === chat.channel)?.[1]} ▾</Text></Pressable>
       <Text style={s.count}>{utf8Length(chat.draft)} / 240</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Cancel chat" disabled={chat.sending} onPress={chat.discard} style={s.tool}><Text style={s.muted}>Cancel</Text></Pressable>
+      <Pressable testID="chat-cancel" accessibilityRole="button" accessibilityLabel="Cancel chat" disabled={chat.sending} onPress={chat.discard} style={s.tool}><Text style={s.muted}>Cancel</Text></Pressable>
       <Pressable accessibilityRole="button" disabled={!chat.canSend} accessibilityState={{ disabled: !chat.canSend }} onPress={chat.send} style={[s.tool, !chat.canSend && s.disabled]}><Text style={s.action}>{chat.sending ? 'Sending…' : 'Send'}</Text></Pressable>
     </View>
     <TextInput testID="chat-draft" accessibilityLabel="Chat message" value={chat.draft} onChangeText={chat.setDraft} maxLength={240} editable={!chat.sending} placeholder="Type or tap Chat to dictate…" placeholderTextColor="#A1A1A1" style={s.input} />
