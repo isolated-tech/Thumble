@@ -8,11 +8,18 @@ export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const mobile = path.join(root, 'apps/mobile');
 export const smokeTest = path.join(root, '.argent/e2e/qa-ios-release-launch.yaml');
 
+// CocoaPods (Ruby) aborts with "Unicode Normalization not appropriate for ASCII-8BIT" without a UTF-8 locale, and
+// launchd jobs such as the isobot runner start without LANG. Child processes always get one.
+const utf8 = value => /utf-?8/i.test(value ?? '');
+export const toolEnv = (env = process.env) => (utf8(env.LC_ALL) || (!env.LC_ALL && utf8(env.LANG)))
+  ? env
+  : { ...env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' };
+
 export function run(command, args, { cwd = root, env = process.env, log } = {}) {
   const fd = log ? openSync(log, 'w') : null;
   try {
     return execFileSync(command, args, {
-      cwd, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+      cwd, env: toolEnv(env), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
       stdio: fd === null ? ['ignore', 'pipe', 'inherit'] : ['ignore', fd, fd],
     })?.trim();
   } catch (error) {
