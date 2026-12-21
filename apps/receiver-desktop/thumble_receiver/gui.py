@@ -370,22 +370,23 @@ def smoke(args, path):
             if monotonic() > deadline:
                 raise RuntimeError('Shared desktop workspace did not finish its native save/send flow at step %d: %s … %s' % (result['step'], str(text)[:120], str(text)[-400:]))
             step = result['step']
-            if step == 0 and text and 'layout check' in text.lower():
+            # The companion opens on Home. Create a keyboard-and-mouse controller from the
+            # New controller sheet, save it, then pick it for the (offline) phone.
+            if step == 0 and text and 'Your controllers' in text:
                 result['step'] = 1
-                window.studio.page.runJavaScript((click % json.dumps('Controllers')) + ';' + (click % json.dumps('New controller')) + ';' + (contains % json.dumps('Keyboard and mouse starter')))
-            elif step == 1 and text and 'Unsaved changes' in text:
+                window.studio.page.runJavaScript((click % json.dumps('New controller')) + ';' + (contains % json.dumps('Keys, clicks and a trackpad')) + ';' + (click % json.dumps('Create')))
+            elif step == 1 and text and 'not saved' in text:
                 result['step'] = 2
                 window.studio.page.runJavaScript(click % json.dumps('Save'))
-            elif step == 2 and text and 'Saved on this computer.' in text:
+            elif step == 2 and text and 'Use on phone' in text and 'Saved.' in text:
                 store = ProfileStore(args.profile_dir).read()
                 if store.get('active') is not None:
                     raise RuntimeError('Saving a draft activated it')
                 if not any(e.get('desktopEdited') for e in store['profiles']):
                     raise RuntimeError('Native bridge did not save a desktop controller')
                 result['step'] = 3
-                # Send opens a review sheet; the phone is offline, so confirm selection.
-                window.studio.page.runJavaScript((click % json.dumps('Send to phone')) + ';' + (click % json.dumps('Select for phone')))
-            elif step == 3 and text and 'Selected. This controller' in text:
+                window.studio.page.runJavaScript(click % json.dumps('Use on phone'))
+            elif step == 3 and text and 'Selected. Your phone gets' in text:
                 active = ProfileStore(args.profile_dir).read().get('active')
                 if not active or active['profileRevision'] != 1 or not active['profile']['id'].startswith('desktop-'):
                     raise RuntimeError('Native bridge did not select the exact saved revision')
@@ -393,8 +394,6 @@ def smoke(args, path):
                 if not {'key', 'mouse', 'trackpad'} <= types:
                     raise RuntimeError('Keyboard/mouse starter did not survive native persistence')
                 result['step'] = 4
-                # Close the send sheet so the capture shows the stable canvas.
-                window.studio.page.runJavaScript(click % json.dumps('Done'))
             elif step == 4:
                 window.studio.page.runJavaScript("document.querySelectorAll('.pad-control').length > 0 && document.querySelector('#canvas').getBoundingClientRect().width > 300 && Number(getComputedStyle(document.querySelector('.device')).opacity) >= 0.99 && document.getAnimations().every(a => a.playState !== 'running')", ready_to_capture)
                 return
