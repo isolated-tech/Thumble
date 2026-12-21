@@ -21,7 +21,7 @@ function htmlFiles(directory, prefix = '') {
  return fs.readdirSync(directory, { withFileTypes: true }).sort((a,b)=>a.name.localeCompare(b.name)).flatMap(entry => {
   const file = path.posix.join(prefix, entry.name);
   if (entry.isDirectory() && (prefix || ['blog', 'guides', 'compare', 'zh-hans'].includes(entry.name))) return htmlFiles(path.join(directory, entry.name), file);
-  return entry.isFile() && entry.name.endsWith('.html') && entry.name !== '404.html' ? [file] : [];
+  return entry.isFile() && entry.name.endsWith('.html') && entry.name !== '404.html' && !/^google[0-9a-f]+\.html$/.test(entry.name) ? [file] : [];
  });
 }
 for (const file of htmlFiles(root)) {
