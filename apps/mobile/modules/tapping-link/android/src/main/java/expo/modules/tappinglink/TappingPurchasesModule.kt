@@ -124,6 +124,7 @@ class TappingPurchasesModule : Module(), PurchasesUpdatedListener {
         if (purchase != null) {
           val id = purchase.products.first()
           value["status"] = "active"; value["productId"] = id; value["proof"] = purchase.purchaseToken
+          value["kind"] = if (id == lifetimeId) "lifetime" else "subscription"
           if (id != lifetimeId) value["willRenew"] = purchase.isAutoRenewing
           prefs.edit().putString("proof", purchase.purchaseToken).putString("proofProduct", id).putBoolean("entitled", true).apply()
           for (item in owned) if (!item.isAcknowledged) billing!!.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(item.purchaseToken).build()) { }
