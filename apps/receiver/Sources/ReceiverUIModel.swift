@@ -8,15 +8,19 @@ import SwiftUI
 @MainActor final class ReceiverUIModel: ObservableObject {
     enum ControllerAccess: Equatable { case starting, ready, needsPermission, unavailable, failed(String) }
     enum Phase: Equatable { case accessNeeded, starting, unavailable, readyToPair, waiting, connected, planNeeded }
+    /// Every state the menu-bar popover draws (the receiver redesign's popover boards).
+    enum PopoverState: Equatable { case starting, access, unavailable, pair, sharing, waiting, live, paused, sending, plan }
     struct Layout: Identifiable, Equatable {
         let id: String
         let name: String
         let revision: Int
-        let origin: String?
+        let origin: String
         let active: Bool
     }
     struct ConsolePortSnapshot: Equatable { let character: String; let exportedAt: Date; let following: Bool }
 
+    @Published var sharing = false
+    @Published var sharingEnds: Date?
     @Published var controllerAccess = ControllerAccess.starting
     @Published var statusMessage = "Starting receiver…"
     @Published var consolePortStatus = "ConsolePort: waiting for /reload"
@@ -24,7 +28,6 @@ import SwiftUI
     @Published private(set) var qrImage: NSImage?
     @Published private(set) var invitationExpiry: Date?
     @Published var receiver: ReceiverSnapshot?
-    @Published var sharing = false
     @Published var syncEnabled = !UserDefaults.standard.bool(forKey: "consolePortSyncDisabled")
     @Published private(set) var wowFolder = ReceiverUIModel.currentWoWFolder()
     @Published private(set) var layouts: [Layout] = []
@@ -37,18 +40,19 @@ import SwiftUI
     @Published var now = Date()
 
     // Actions, wired by the app delegate to the existing receiver paths.
+    var pairThroughChatGPT: () -> Void = {}
+    var stopChatGPTPairing: () -> Void = {}
     var enableControllerAccess: () -> Void = {}
     var retryControllerAccess: () -> Void = {}
     var newCode: () -> Void = {}
     var forgetPhone: () -> Void = {}
     var confirmForgetPhone: () -> Void = {}
-    var pairThroughChatGPT: () -> Void = {}
-    var stopChatGPTPairing: () -> Void = {}
     var chooseWoWFolder: () -> Void = {}
     var openLayouts: () -> Void = {}
     var openDiagnostics: () -> Void = {}
     var openStudio: () -> Void = {}
     var openSettings: () -> Void = {}
+    var openSettingsPane: (SettingsPane) -> Void = { _ in }
     var replayTour: () -> Void = {}
     var showPopover: () -> Void = {}
     var quit: () -> Void = {}
@@ -89,18 +93,45 @@ import SwiftUI
         if receiver.rememberedPhone { return .waiting }
         return .readyToPair
     }
-    /// Dot shown on the status item: green connected, orange waiting/lost/attention, none idle.
-    var statusDot: NSColor? {
+    var popoverState: PopoverState {
         switch phase {
-        case .connected: return receiver?.paused == true ? .systemOrange : .systemGreen
-        case .waiting, .accessNeeded, .planNeeded, .unavailable: return .systemOrange
-        case .readyToPair, .starting: return nil
+        case .starting: return .starting
+        case .accessNeeded: return .access
+        case .unavailable: return .unavailable
+        case .readyToPair: return sharing ? .sharing : .pair
+        case .waiting: return sharing ? .sharing : .waiting
+        case .planNeeded: return .plan
+        case .connected:
+            if receiver?.layoutPending == true { return .sending }
+            return receiver?.paused == true ? .paused : .live
         }
     }
+    /// Dot shown on the status item: blue live, grey waiting or paused, red when
+    /// macOS needs the person, none while idle or ready to pair.
+    var statusDot: NSColor? {
+        switch popoverState {
+        case .live: return NSColor(red: 10 / 255, green: 100 / 255, blue: 216 / 255, alpha: 1)
+        case .waiting, .paused, .sending, .plan: return .systemGray
+        case .access, .unavailable: return .systemRed
+        case .pair, .sharing, .starting: return nil
+        }
+    }
+    /// The menu-bar glyph is filled only while controls are live.
+    var statusSymbol: String { popoverState == .live ? "gamecontroller.fill" : "gamecontroller" }
     var expiryText: String? {
         guard let invitationExpiry else { return nil }
         let seconds = max(0, Int(invitationExpiry.timeIntervalSince(now).rounded()))
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+    /// Fraction of the two-minute pairing code still left, for the countdown bar.
+    var expiryFraction: Double {
+        guard let invitationExpiry else { return 0 }
+        return max(0, min(1, invitationExpiry.timeIntervalSince(now) / 120))
+    }
+    var sharingLeft: (text: String, fraction: Double)? {
+        guard let sharingEnds else { return nil }
+        let seconds = max(0, Int(sharingEnds.timeIntervalSince(now).rounded()))
+        return (String(format: "%d:%02d", seconds / 60, seconds % 60), Double(seconds) / 600)
     }
     var activeLayout: Layout? { layouts.first(where: \.active) }
     var planText: String? {
@@ -164,7 +195,8 @@ import SwiftUI
                 let layouts = entries.compactMap { entry -> Layout? in
                     guard let profile = entry["profile"] as? [String: Any], let id = profile["id"] as? String,
                           let name = profile["name"] as? String, let revision = ProfileCatalog.revision(entry["revision"]) else { return nil }
-                    let origin = entry["phoneEdited"] as? Bool == true ? "Made on phone" : entry["cloudSource"] != nil ? "From Thumble cloud" : nil
+                    let origin = entry["cloudSource"] != nil ? "From your account" : entry["phoneEdited"] as? Bool == true ? "Made on phone"
+                        : entry["desktopEdited"] as? Bool == true ? "Made in Thumble" : "Built in"
                     return Layout(id: id, name: name, revision: revision, origin: origin, active: id == activeID && revision == activeRevision)
                 }
                 var sync: ConsolePortSnapshot?

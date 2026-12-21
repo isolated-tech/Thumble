@@ -40,6 +40,8 @@ receiver. A production build rejects sandbox verifier configuration.
 
 ## Pair from ChatGPT
 
+Hidden by default since December 2026 (`FeatureFlags.chatGPTPairing`); the cloud side stays deployed. Turn it on with `defaults write <bundle id> chatGPTPairingEnabled -bool YES` or `THUMBLE_CHATGPT_PAIRING=1`, then restart the receiver.
+
 Choose **Pair through ChatGPT…** in the receiver menu and sign in to the same Thumble account used by the ChatGPT plugin. Review and allow the Mac pairing permission in the browser. Sharing lasts ten minutes and keeps its credential in memory only. No refresh token is issued or saved. The pairing window stays hidden.
 
 Ask ChatGPT to call `show_pairing_code` with `{}` and display the returned image. If multiple Macs are sharing, the tool asks which `receiverId` to use. Scan it in the phone’s **Connect Mac** screen while on the same Wi-Fi. The two-minute, single-use LAN invitation is unchanged; the hosted server neither relays gameplay nor activates the controller.

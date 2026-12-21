@@ -15,6 +15,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from .profiles import ProfileStore, encoded, load_json, validate_profile
 from .workspace_profiles import WorkspaceProfiles
 from .install import autostart_enabled
+from .features import chatgpt_pairing
 
 
 class LocalPage(QWebEnginePage):
@@ -92,6 +93,10 @@ class Bridge(QObject):
                     owner.restart()
                 elif operation == 'setup-driver':
                     owner.setup_driver()
+                elif operation in ('pair-chatgpt', 'stop-chatgpt'):
+                    if not chatgpt_pairing():
+                        raise ValueError('Unknown workspace operation.')
+                    owner.runtime.share() if operation == 'pair-chatgpt' else owner.runtime.unshare()
                 elif operation == 'copy-pairing':
                     if owner.invitation:
                         QApplication.clipboard().setText(owner.invitation)
@@ -121,7 +126,11 @@ class Bridge(QObject):
                          receiver={**self.status, 'running': owner.runtime.server is not None and self.status.get('running', False), 'detail': self.detail},
                          sync=dict(detail=owner.sync_label.text()),
                          settings=dict(syncEnabled=owner.sync_enabled.isChecked(), startAtLogin=autostart_enabled(),
-                                       wowPaths=[str(p) for p in owner.args.wow_dir]))
+                                       wowPaths=[str(p) for p in owner.args.wow_dir]),
+                         features=dict(chatgptPairing=chatgpt_pairing()))
+            cloud = owner.runtime.cloud
+            if chatgpt_pairing() and cloud:
+                state['sharing'] = dict(active=bool(cloud.token or cloud.operation), endsAt=cloud.expires or None)
             from .pairing_image import pairing_png
             import base64
             state['pairing'] = dict(png=base64.b64encode(pairing_png(owner.invitation)).decode()) if owner.invitation else None
