@@ -55,6 +55,7 @@
     },
     "android": {
       "package": "com.thumble.android",
+      "versionCode": 11,
       "adaptiveIcon": {
         "backgroundColor": "#9E9D9A",
         "foregroundImage": "./assets/icon.png"
