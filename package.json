@@ -39,6 +39,7 @@
     "node": ">=22"
   },
   "overrides": {
+    "plist": "^5.0.1",
     "zod": "^4.6.6"
   },
   "devDependencies": {
