@@ -1,0 +1,41 @@
+# The paywall pager still swipes between its 3 slides and each slide scrolls vertically
+# with removeClippedSubviews disabled (Android).
+# Prerequisites: a clean install of com.thumble.android (Release APK, or `adb shell pm clear
+# com.thumble.android`). Uses no personal data and no account.
+# Side effects: marks Welcome as seen and asks the store to restore purchases (no purchase).
+# Verifies: from Welcome, "I already have a plan" opens the paywall on slide 1 of 3; swiping
+# left moves to slide 2 then slide 3, swiping right moves back; slide 2 scrolls vertically to
+# its last feature and slide 3 to its last plan.
+version: 2
+requires:
+  platform: android
+steps:
+  - echo: Launch a clean Thumble install. Expect Welcome
+  - launch: com.thumble.android
+  - await: { visible: { id: welcome-restore }, timeout: 20000 }
+  - await: { idle: true }
+  - tap: { id: welcome-restore }
+  - await: { visible: { text: Plans · 1 of 3 }, timeout: 15000 }
+  - await: { visible: { text: "Your game, under your thumbs."  }, timeout: 10000 }
+  - echo: Swipe left; expect slide 2
+  - tool: gesture-swipe
+    args: { fromX: 0.85, fromY: 0.4, toX: 0.1, toY: 0.4, durationMs: 300, momentum: false }
+  - await: { visible: { text: Plans · 2 of 3 }, timeout: 10000 }
+  - await: { visible: { text: Couch to game in minutes. }, timeout: 10000 }
+  - echo: Slide 2 scrolls vertically to its last feature
+  - scroll-to: { target: { text: Nothing gets stuck } }
+  - assert: { visible: { text: Nothing gets stuck } }
+  - echo: Swipe left; expect slide 3
+  - tool: gesture-swipe
+    args: { fromX: 0.85, fromY: 0.4, toX: 0.1, toY: 0.4, durationMs: 300, momentum: false }
+  - await: { visible: { text: Plans · 3 of 3 }, timeout: 10000 }
+  - await: { visible: { text: Choose your plan. }, timeout: 10000 }
+  - assert: { visible: { id: paywall-cta } }
+  - echo: Swipe right twice; expect slide 1 again
+  - tool: gesture-swipe
+    args: { fromX: 0.1, fromY: 0.4, toX: 0.85, toY: 0.4, durationMs: 300, momentum: false }
+  - await: { visible: { text: Plans · 2 of 3 }, timeout: 10000 }
+  - tool: gesture-swipe
+    args: { fromX: 0.1, fromY: 0.4, toX: 0.85, toY: 0.4, durationMs: 300, momentum: false }
+  - await: { visible: { text: Plans · 1 of 3 }, timeout: 10000 }
+  - assert: { visible: { text: "Your game, under your thumbs."  } }
