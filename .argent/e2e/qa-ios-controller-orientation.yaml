@@ -1,5 +1,8 @@
 # Unpaid clean install. Recorded path; targets resolved against the native runner
 # after direct gesture capture incorrectly selected AXTextField for labelled buttons.
+# Prerequisite: build/mobile-smoke-session.json (written by tools/mobile/ios-smoke.mjs) names the app and simulator.
+# Side effects: reinstalls com.thumble.ios on that simulator.
+# No version/requires keys: CI pins argent 0.32.0, which rejects them.
 steps:
   - script: { path: ../../tools/mobile/clean-install.mjs, timeout: 60000 }
   - launch: com.thumble.ios
@@ -12,6 +15,14 @@ steps:
   - await: { visible: { id: tour-start }, timeout: 15000 }
   - await: { idle: true }
   - tap: { id: tour-skip-to-connect }
+  # The intro appears right after the rotation to landscape. On a loaded Mac (2026-12-21 release gate) a tap there
+  # registered without effect and the intro stayed up. Moving on to connect is idempotent, so tap once more if the
+  # intro is still showing after the transition's usual time.
+  - wait: 2000
+  - when: { visible: { id: tour-start } }
+    steps:
+      - await: { idle: true }
+      - tap: { id: tour-skip-to-connect }
   - await: { visible: { id: tour-later }, timeout: 15000 }
   - await: { idle: true }
   - tap: { id: tour-later }
