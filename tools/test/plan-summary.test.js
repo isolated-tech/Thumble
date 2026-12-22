@@ -24,3 +24,18 @@ test('only active subscriptions link to the store to manage them', () => {
   assert.equal(manageSubscriptionURL({ ...active, productId: config.products.lifetime, expiresAt: null }, 'android'), '');
   assert.equal(manageSubscriptionURL({ loaded: true, status: 'free' }, 'ios'), '');
 });
+
+test('an Android subscription without an expiry is not shown as never expiring and can be managed', () => {
+  const weekly = { ...active, platform: 'android', kind: 'subscription', productId: config.products.weekly, expiresAt: null, willRenew: true };
+  const summary = planSummary(weekly, config);
+  assert.equal(summary.label, 'Weekly');
+  assert.equal(summary.detail, 'Renews automatically');
+  assert.equal(planSummary({ ...weekly, willRenew: false }, config).detail, "Won't renew");
+  assert.match(manageSubscriptionURL(weekly, 'android'), /^https:\/\/play\.google\.com\/store\/account\/subscriptions\?sku=.+&package=com\.thumble\.android$/);
+});
+
+test('Lifetime says never expires and has no manage page', () => {
+  const lifetime = { ...active, platform: 'android', kind: 'lifetime', productId: config.products.lifetime, expiresAt: null };
+  assert.match(planSummary(lifetime, config).label, /never expires/);
+  assert.equal(manageSubscriptionURL(lifetime, 'android'), '');
+});

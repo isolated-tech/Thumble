@@ -46,7 +46,7 @@ export function accessGate(state, { allowUnconfigured = false } = {}) {
 }
 
 export function createPurchaseStore(native, config, fetcher = fetch) {
-  let state = { loaded: false, busy: false, status: 'unknown', productId: '', proof: '', platform: '', expiresAt: null, inTrial: false, willRenew: false, catalog: [], error: '', unavailable: !native };
+  let state = { loaded: false, busy: false, status: 'unknown', productId: '', proof: '', platform: '', kind: 'lifetime', expiresAt: null, inTrial: false, willRenew: false, catalog: [], error: '', unavailable: !native };
   const listeners = new Set();
   let refreshing = null;
   let connector = null;
@@ -54,10 +54,15 @@ export function createPurchaseStore(native, config, fetcher = fetch) {
   function update(value) { state = { ...state, ...value }; for (const listener of listeners) listener(); }
   function entitlement(value) {
     const status = STATUSES.includes(value.status) ? value.status : value.status === 'owned' ? 'active' : 'free';
+    const productId = typeof value.productId === 'string' ? value.productId : '';
+    const expiresAt = Number.isFinite(value.expiresAt) ? value.expiresAt : null;
+    const lifetimeId = config.products?.lifetime ?? config.productId;
+    // Play gives no expiry client-side, so the platform says which kind of plan this is.
+    const kind = value.kind === 'lifetime' || value.kind === 'subscription' ? value.kind : expiresAt === null && (!productId || productId === lifetimeId) ? 'lifetime' : 'subscription';
     return {
-      status, platform: value.platform || state.platform,
-      productId: typeof value.productId === 'string' ? value.productId : '',
-      expiresAt: Number.isFinite(value.expiresAt) ? value.expiresAt : null,
+      status, platform: value.platform || state.platform, kind,
+      productId,
+      expiresAt,
       inTrial: value.inTrial === true, willRenew: value.willRenew === true,
       ...(typeof value.proof === 'string' && value.proof ? { proof: value.proof } : {}),
     };
