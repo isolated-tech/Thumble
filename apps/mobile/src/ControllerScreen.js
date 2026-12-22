@@ -77,7 +77,7 @@ export function Control({ control, size, visuals, onAccessiblePress, profile, pr
 export function WowSetupScreen() {
   return (
       <SafeAreaProvider><SafeAreaView style={s.screen} edges={['left', 'right', 'bottom']} accessibilityViewIsModal>
-        <ScrollView contentContainerStyle={s.setupContent}>
+        <ScrollView removeClippedSubviews={false} contentContainerStyle={s.setupContent}>
           <Text style={s.detail}>Connect your computer first, then follow these steps to prepare World of Warcraft. WoW: Forever has built-in gamepad support; other versions use ConsolePort. You can test the controller locally before entering the game.</Text>
           {[
             ['1. Prepare your computer', 'Install the receiver and connect both devices to the same Wi-Fi. Verify the virtual gamepad before starting World of Warcraft.'],
@@ -272,7 +272,7 @@ function Screen({ tour = false }) {
         </Pressable>
       </View>}
       {coach && landscape && focused && setup.loaded && <Tour state={setup} save={saveSetup} connected={connected} connecting={connecting} rtt={network.rtt ?? null} pill={pill} onRelease={() => controller.releaseAll()} />}
-      {exhausted && !coach && !planDismissed && <View style={s.overlay}><ScrollView style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
+      {exhausted && !coach && !planDismissed && <View style={s.overlay}><ScrollView removeClippedSubviews={false} style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
         <Text style={[s.ovTag, { color: pad.y }]}>Setup connected · game input paused</Text>
         <Text style={s.ovTitle}>Ready to choose a plan?</Text>
         <Text style={s.ovBody}>Pairing and layout delivery are available before purchase. Start a store trial or restore your plan to send controls to your game.</Text>

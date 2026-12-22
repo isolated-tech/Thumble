@@ -64,7 +64,7 @@ export default function ControllerMenu() {
     {landscape && <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Dismiss Thumble menu" onPress={close} />}
     <View style={[s.panel, landscape ? s.panelLandscape : s.panelPortrait]}>
       {status}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 4 }}>
+      <ScrollView removeClippedSubviews={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 }}>
           <Text style={ui.caption}>Menu</Text>
         </View>
