@@ -102,7 +102,7 @@ export default function WowBindings() {
   const visibleSent = sent?.receiverId === access?.receiverId && sent?.plan?.characterGuid === snapshot?.character.guid ? sent : null;
   const confirmed = visibleSent && snapshot?.receipt?.planId === visibleSent.plan.id && snapshot.receipt.status === 'verified';
 
-  return <Page scroll={false}><FlatList ref={list} data={selectedControl ? spells : []} keyExtractor={spell => String(spell.id)}
+  return <Page scroll={false}><FlatList removeClippedSubviews={false} ref={list} data={selectedControl ? spells : []} keyExtractor={spell => String(spell.id)}
     contentContainerStyle={{ padding: 20, gap: 12, width: '100%', maxWidth: 1120, alignSelf: 'center' }}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
     ListEmptyComponent={selectedControl && snapshot ? <Text style={ui.body}>No learned spells match this search.</Text> : undefined}

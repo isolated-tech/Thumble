@@ -136,8 +136,8 @@ export default function ConnectScreen() {
     </View>
     {landscape ? <View style={{ flex: 1, flexDirection: 'row', gap: 20, padding: 20, paddingTop: 10 }}>
       <View style={{ width: 290, gap: 10 }}><Text accessibilityRole="header" style={[ui.title, { fontSize: 28, lineHeight: 30 }]}>Three lights and you’re in.</Text>{lights}</View>
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{detail}</ScrollView>
-    </View> : <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 10, gap: 14, flexGrow: 1 }}>
+      <ScrollView removeClippedSubviews={false} contentContainerStyle={{ flexGrow: 1 }}>{detail}</ScrollView>
+    </View> : <ScrollView removeClippedSubviews={false} contentContainerStyle={{ padding: 20, paddingTop: 10, gap: 14, flexGrow: 1 }}>
       <Text accessibilityRole="header" style={[ui.title, { fontSize: 32, lineHeight: 33 }]}>Three lights and you’re in.</Text>
       {lights}
       {detail}

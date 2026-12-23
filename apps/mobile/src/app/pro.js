@@ -131,9 +131,9 @@ export default function Paywall() {
     <Button secondary compact onPress={leave} accessibilityLabel="Close plans" testID="paywall-close">✕ Close</Button>
     <Text style={[ui.label, { flex: 1, textAlign: 'right' }]}>{active ? 'Your plan' : `Plans · ${slide + 1} of 3`}</Text>
   </View>;
-  const pagerView = <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onLayout={event => setPageWidth(event.nativeEvent.layout.width)}
+  const pagerView = <ScrollView removeClippedSubviews={false} ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onLayout={event => setPageWidth(event.nativeEvent.layout.width)}
     onMomentumScrollEnd={event => pageWidth && setSlide(Math.round(event.nativeEvent.contentOffset.x / pageWidth))} style={{ flex: 1, overflow: 'hidden' }}>
-    {slides.map((content, index) => <ScrollView key={index} style={{ width: pageWidth || width }} contentContainerStyle={{ paddingRight: landscape ? 4 : 0, flexGrow: 1 }} accessibilityLabel={`${index + 1} of 3`}>{content}</ScrollView>)}
+    {slides.map((content, index) => <ScrollView removeClippedSubviews={false} key={index} style={{ width: pageWidth || width }} contentContainerStyle={{ paddingRight: landscape ? 4 : 0, flexGrow: 1 }} accessibilityLabel={`${index + 1} of 3`}>{content}</ScrollView>)}
   </ScrollView>;
 
   // A paying player sees their plan and how to manage it, not the sales carousel.
@@ -143,7 +143,7 @@ export default function Paywall() {
     <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
     {landscape ? <View style={{ flex: 1, flexDirection: 'row', gap: 20, paddingHorizontal: 20, paddingVertical: 10 }}>
       <View style={{ flex: 1, gap: 10 }}>{header}{pagerView}</View>
-      <View style={{ width: 260, gap: 10 }}>{steps}<View style={[ui.card, { flex: 1, padding: 12 }]}><ScrollView contentContainerStyle={{ gap: 8 }}>{purchaseBlock}</ScrollView></View></View>
+      <View style={{ width: 260, gap: 10 }}>{steps}<View style={[ui.card, { flex: 1, padding: 12 }]}><ScrollView removeClippedSubviews={false} contentContainerStyle={{ gap: 8 }}>{purchaseBlock}</ScrollView></View></View>
     </View> : <View style={{ flex: 1, paddingHorizontal: 20, paddingBottom: 8, gap: 12 }}>
       {header}{pagerView}{steps}{purchaseBlock}
     </View>}
@@ -204,7 +204,7 @@ function ActivePlan({ purchase, landscape, onDone }) {
   const open = url => { void Linking.openURL(url); };
   return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
     <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
-    <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: 10, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+    <ScrollView removeClippedSubviews={false} contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: 10, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
         <Text accessibilityRole="header" style={[ui.title, { flex: 1, fontSize: landscape ? 26 : 30, lineHeight: landscape ? 30 : 34 }]}>Your plan</Text>
         <Button compact onPress={onDone} testID="plan-done">Done</Button>

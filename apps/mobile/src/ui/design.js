@@ -45,7 +45,7 @@ export const ui = StyleSheet.create({
 /** @param {{children: any, style?: any, scroll?: boolean, footer?: any, edges?: any}} props */
 export function Page({ children, style = {}, scroll = true, footer = null, edges = ['left', 'right', 'bottom'] }) {
   return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={edges}>
-    {scroll ? <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[{ padding: 16, paddingBottom: 28, gap: 22, width: '100%', maxWidth: 760, alignSelf: 'center' }, style]}>{children}</ScrollView> : children}
+    {scroll ? <ScrollView removeClippedSubviews={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[{ padding: 16, paddingBottom: 28, gap: 22, width: '100%', maxWidth: 760, alignSelf: 'center' }, style]}>{children}</ScrollView> : children}
     {footer}
   </SafeAreaView></SafeAreaProvider>;
 }

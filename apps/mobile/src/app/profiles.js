@@ -41,7 +41,7 @@ function Profiles() {
     <Button secondary onPress={() => router.push('/layout-editor')}>Edit a layout</Button>
     {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
     {loading ? <ActivityIndicator accessibilityLabel="Loading profiles" color="#EDEDED" style={s.loading} /> :
-      <FlatList data={catalog.profiles} keyExtractor={item => item.id} contentContainerStyle={s.list}
+      <FlatList removeClippedSubviews={false} data={catalog.profiles} keyExtractor={item => item.id} contentContainerStyle={s.list}
         extraData={[layout, selecting, network.phase]}
         ListEmptyComponent={<Text style={s.detail}>{error ? '' : 'No saved profiles yet. Create your first layout to get started.'}</Text>}
         renderItem={({ item }) => {

@@ -203,7 +203,7 @@ function LayoutEditor() {
           <View style={styles.optionsHeader}><Text numberOfLines={2} style={[ui.heading, { flex: 1, color: pad.text }]}>{control ? controlDisplay(control, '', draft).label : 'Layout settings'}</Text>
             <Tool label="Done" onPress={() => setOptionsOpen(false)} />
           </View>
-          <ScrollView contentContainerStyle={styles.inspectorContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+          <ScrollView removeClippedSubviews={false} contentContainerStyle={styles.inspectorContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
             {control && mapping ? <>
               <TextInput accessibilityLabel="Custom label" placeholder={controlDisplay(control, '', draft).label} placeholderTextColor="#a8a8a8" style={styles.input} value={control.customLabel ?? ''} maxLength={80} editable={!busy} onChangeText={label => updateControl({ customLabel: label || undefined })} />
               {control.id !== 'chat' && <>

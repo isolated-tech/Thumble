@@ -52,9 +52,9 @@ export default function ExpiredScreen() {
     <View style={{ alignItems: 'flex-start', paddingHorizontal: 16, paddingTop: 8 }}><Button secondary compact onPress={() => router.dismissTo('/?practice=1')} accessibilityLabel="Close plans" testID="expired-close">✕ Close</Button></View>
     {landscape ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <View accessibilityViewIsModal style={[ui.card, { flexDirection: 'row', gap: 18, width: '100%', maxWidth: 640, maxHeight: '100%' }]}>
-        <ScrollView style={{ flex: 1 }}>{message}</ScrollView>{plans}
+        <ScrollView removeClippedSubviews={false} style={{ flex: 1 }}>{message}</ScrollView>{plans}
       </View>
-    </View> : <ScrollView contentContainerStyle={{ padding: 20, gap: 14, flexGrow: 1 }}>
+    </View> : <ScrollView removeClippedSubviews={false} contentContainerStyle={{ padding: 20, gap: 14, flexGrow: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}><Wordmark size={22} /></View>
       {message}{plans}
     </ScrollView>}
