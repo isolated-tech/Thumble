@@ -5,6 +5,7 @@ import { usesPhoneCalibration } from './consoleport-sync';
 import { connection } from './connection';
 import { cloud } from './cloud/store';
 import { purchases } from './purchases/store';
+import { review } from './review';
 import { useSetup } from './use-setup';
 import { Button as ThumbleButton, fonts, pad } from './ui/design';
 import Tour from './Tour';
@@ -147,7 +148,7 @@ function Screen({ tour = false }) {
   const chatTouches = useRef(new Set());
   const [geometry] = useState(() => ({ x: 0, y: 0, width: 0, height: 0 }));
   const [controller] = useState(() => new TouchController(renderedProfile, {
-    onState: (state, profile) => { connection.submit(state); setPrefix(modifierPrefix(profile, state)); },
+    onState: (state, profile) => { connection.submit(state); if (connection.canPlay) review.played(); setPrefix(modifierPrefix(profile, state)); },
     onVisual: (id, value) => visuals.get(id)?.(value),
   }));
   function openChat(control) {

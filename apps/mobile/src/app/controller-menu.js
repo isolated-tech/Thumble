@@ -10,6 +10,7 @@ import { cloud } from '../cloud/store';
 import { purchases } from '../purchases/store';
 import { planSummary } from '../purchases/plan-summary';
 import { onboarding } from '../onboarding';
+import { review } from '../review';
 import { Button, Meter, Row, colors, fonts, scheme, ui } from '../ui/design';
 import thumbleIcon from '../../assets/icon.png';
 
@@ -20,6 +21,8 @@ export default function ControllerMenu() {
   const purchase = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
   // The store can answer before billing has connected at launch; ask again.
   useEffect(() => { void purchases.refresh(); }, []);
+  // A break after real play is the one moment Thumble may ask for a store rating.
+  useEffect(() => review.paused(), []);
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
   const online = network.phase === 'connected';
