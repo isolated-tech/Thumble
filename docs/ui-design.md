@@ -35,6 +35,10 @@ dropped link shows Connection lost over the controller.
   design primitives. It tracks actual pairing separately from human-confirmed
   controller and game checks.
 - The controller menu groups the current profile/connection and setup actions.
+- Store rating: opening the menu after at least 10 minutes of real play, from the
+  second day of play, may show the system rating sheet. At most once per version
+  and 120 days apart; never on launch, on return, during play, offline or without
+  a working plan. There is no question of our own before it (`src/review-core.js`).
 - Pairing offers QR scanning, a manual-link fallback, and inline errors.
 - Profiles keep revision-safe selection and explicit selected/loading/error states.
 - Stick calibration uses native switches and compact dead-zone choices.
