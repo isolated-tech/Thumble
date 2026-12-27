@@ -12,7 +12,7 @@ export const review = createReviewPrompt({
   version: app.expo.version,
   available: StoreReview.isAvailableAsync,
   request: StoreReview.requestReview,
-  // Still connected with a working plan: a player fixing a dropped link or a lapsed plan isn't asked.
+  // Still connected with controls unlocked: a player fixing a dropped link or a locked controller isn't asked.
   clear: () => AppState.currentState === 'active' && connection.snapshot().phase === 'connected' && connection.accessSnapshot()?.pro === true,
 });
 AppState.addEventListener('change', phase => { if (phase === 'background') review.left(); });

@@ -15,9 +15,7 @@ LOCAL REVIEW FLOW
 6. Dictation is optional. Allow microphone/speech access or type instead. Review and edit a transcript before sending. Local chat/input goes to the paired Mac, not our cloud controller service.
 
 MONETIZATION
-The free download includes every feature and 30 minutes TOTAL of connected controller use across sessions. It does not refill daily. Setup, menus, local practice, pause and disconnection do not consume that allowance. Active connected sessions include idle gaps and chat composition. At expiry the receiver releases controls and stops live input/chat delivery; profiles and local practice remain available.
-Thumble Pro (thumble_pro_lifetime) is a $19.99 USD one-time non-consumable that only removes the time limit. There is no subscription and no extra paid feature gate. Open Pro to buy or Restore Purchases. A store purchase can be made before pairing; connecting the receiver delivers verified unlimited access. Purchase/restore requires internet. Local prices are supplied by StoreKit.
-The verifier validates Apple-signed transactions and their current store status. The production endpoint supports Apple's verified sandbox environment during App Review. TestFlight purchases are sandbox transactions.
+The controller is free, with every feature, and nothing is for sale in this version. Older versions offered weekly, yearly and lifetime plans; a player who still has one sees it under Thumble menu > Plan & billing, with a link to manage it in the App Store. After pairing, the phone asks our access service for a signed 7-day grant, so it needs internet access about once a week.
 
 OPTIONAL CLOUD CONTROLLERS
 Final sign-in, account-deletion instructions and any review access details will be added once the separate cloud release work is verified. Do not submit these notes until that section and the physical-device evidence are complete.

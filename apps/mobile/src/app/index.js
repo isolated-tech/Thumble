@@ -7,8 +7,8 @@ import { setupComplete } from '../onboarding-core';
 import { useSetup } from '../use-setup';
 import { Button, colors, ui } from '../ui/design';
 
-// Pairing, local practice and compatibility checks precede purchase. Both the
-// connection and native receiver still require a signed plan for game input.
+// Pairing, local practice and compatibility checks never need a plan. The receiver
+// requires a signed grant for game input, which is free while freeAccess is on.
 export default function Index() {
   const { practice } = useLocalSearchParams();
   const { state, error, setError } = useSetup();

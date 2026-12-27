@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import config from '../../../../config/monetization.json';
@@ -8,7 +8,7 @@ import ControllerPreview from '../ControllerPreview';
 import { connection } from '../connection';
 import { setupComplete } from '../onboarding-core';
 import { onboarding } from '../onboarding';
-import { familyAvailable, planOptions } from '../purchases/core';
+import { familyAvailable, planOptions, showsPlans } from '../purchases/core';
 import { purchases } from '../purchases/store';
 import { manageSubscriptionURL, planSummary } from '../purchases/plan-summary';
 import { Button, Meter, Segmented, colors, fonts, scheme, ui } from '../ui/design';
@@ -23,7 +23,14 @@ const FEATURES = [
 ];
 const STEPS = ['Controller', 'Setup', 'Plans'];
 
-export default function Paywall() {
+export default function Plans() {
+  const purchase = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
+  // Nothing is for sale while the controller is free; an existing plan stays manageable.
+  if (!showsPlans(purchase, config)) return <Redirect href="/" />;
+  return <Paywall />;
+}
+
+function Paywall() {
   const { restore } = useLocalSearchParams();
   const purchase = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
   const { width, height } = useWindowDimensions();

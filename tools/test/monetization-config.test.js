@@ -9,7 +9,7 @@ test('current plan configuration passes without demo-era prices or allowance', (
   assert.deepEqual(validateMonetization(plansOnly,app),[]);
 });
 test('release config rejects missing plans, duplicate IDs, invalid prices and insecure verification', () => {
-  for (const mutate of [c=>{delete c.products.weekly;},c=>{c.products.yearly=c.products.weekly;},c=>{[c.products.weekly,c.products.yearly]=[c.products.yearly,c.products.weekly];},c=>{c.listPricesUSD.lifetime=0;},c=>{c.entitlementServiceURL='http://localhost';},c=>{c.entitlementPublicKey='bad';}]) {
+  for (const mutate of [c=>{delete c.products.weekly;},c=>{c.products.yearly=c.products.weekly;},c=>{[c.products.weekly,c.products.yearly]=[c.products.yearly,c.products.weekly];},c=>{c.listPricesUSD.lifetime=0;},c=>{c.entitlementServiceURL='http://localhost';},c=>{c.entitlementPublicKey='bad';},c=>{delete c.freeAccess;}]) {
     const candidate = structuredClone(config); mutate(candidate);
     assert(validateMonetization(candidate,app).length);
   }

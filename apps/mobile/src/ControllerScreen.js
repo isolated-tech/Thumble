@@ -5,6 +5,7 @@ import { usesPhoneCalibration } from './consoleport-sync';
 import { connection } from './connection';
 import { cloud } from './cloud/store';
 import { purchases } from './purchases/store';
+import config from '../../../config/monetization.json';
 import { review } from './review';
 import { useSetup } from './use-setup';
 import { Button as ThumbleButton, fonts, pad } from './ui/design';
@@ -124,8 +125,8 @@ function Screen({ tour = false }) {
   const [prefix, setPrefix] = useState('');
   const [focused, setFocused] = useState(false);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
-  // With a plan the receiver unlocks after verification; until then the
-  // computer has not accepted this phone's plan. There is no free demo time.
+  // The receiver unlocks once it has this phone's signed grant: a free one, or a
+  // verified plan when plans are required. There is no free demo time.
   const exhausted = network.phase === 'connected' && access && !access.pro;
   const [lost, setLost] = useState(false);
   const [planDismissed, setPlanDismissed] = useState(false);
@@ -148,7 +149,7 @@ function Screen({ tour = false }) {
   const chatTouches = useRef(new Set());
   const [geometry] = useState(() => ({ x: 0, y: 0, width: 0, height: 0 }));
   const [controller] = useState(() => new TouchController(renderedProfile, {
-    onState: (state, profile) => { connection.submit(state); if (connection.canPlay) review.played(); setPrefix(modifierPrefix(profile, state)); },
+    onState: (state, profile) => { connection.submit(state); if (connection.canPlay) { review.played(); purchases.played(); } setPrefix(modifierPrefix(profile, state)); },
     onVisual: (id, value) => visuals.get(id)?.(value),
   }));
   function openChat(control) {
@@ -273,7 +274,8 @@ function Screen({ tour = false }) {
         </Pressable>
       </View>}
       {coach && landscape && focused && setup.loaded && <Tour state={setup} save={saveSetup} connected={connected} connecting={connecting} rtt={network.rtt ?? null} pill={pill} onRelease={() => controller.releaseAll()} />}
-      {exhausted && !coach && !planDismissed && <View style={s.overlay}><ScrollView removeClippedSubviews={false} style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
+      {config.freeAccess && exhausted && !coach && !planDismissed && <UnlockNotice onDismiss={() => setPlanDismissed(true)} />}
+      {!config.freeAccess && exhausted && !coach && !planDismissed && <View style={s.overlay}><ScrollView removeClippedSubviews={false} style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
         <Text style={[s.ovTag, { color: pad.y }]}>Setup connected · game input paused</Text>
         <Text style={s.ovTitle}>Ready to choose a plan?</Text>
         <Text style={s.ovBody}>Pairing and layout delivery are available before purchase. Start a store trial or restore your plan to send controls to your game.</Text>
@@ -356,3 +358,20 @@ export const controllerStyles = StyleSheet.create({
   link: { padding: 16, borderRadius: 14, borderCurve: 'continuous', backgroundColor: pad.key, alignSelf: 'flex-start' },
 });
 const s = controllerStyles;
+
+// Free access normally arrives within a second of pairing, so this only appears when it hasn't.
+function UnlockNotice({ onDismiss }) {
+  const purchase = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
+  const [late, setLate] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setLate(true), 3000); return () => clearTimeout(timer); }, []);
+  if (!late) return null;
+  return <View style={s.overlay} testID="unlock-notice"><ScrollView removeClippedSubviews={false} style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
+    <Text style={[s.ovTag, { color: pad.y }]}>Computer connected · game input paused</Text>
+    <Text style={s.ovTitle}>Unlocking your controls…</Text>
+    <Text style={s.ovBody}>Thumble is free, but it checks in online about once a week. Make sure this phone has internet access, then try again.</Text>
+    {!!purchase.error && <Text accessibilityRole="alert" style={s.ovError}>{purchase.error}</Text>}
+    <ThumbleButton onPress={() => { void purchases.refresh(); }}>Try again</ThumbleButton>
+    <ThumbleButton secondary onPress={() => router.push('/connect')}>Check receiver setup</ThumbleButton>
+    <ThumbleButton secondary onPress={onDismiss}>Practice without sending</ThumbleButton>
+  </ScrollView></View>;
+}
