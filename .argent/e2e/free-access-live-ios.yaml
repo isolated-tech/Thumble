@@ -1,0 +1,51 @@
+# Free access end to end: a clean install with no plan pairs, unlocks through the live
+# access service and sends input.
+# Prerequisites: a freshly installed free-access build of com.thumble.ios on a simulator, a
+# Thumble Receiver on the same network, and its current `thumble://pair?data=...` link in
+# PAIR_LINK (codes expire after two minutes). This phone has never had a plan.
+# Side effects: pairs the phone, writes one phone to the live usage counts, and presses A
+# (use a receiver with captured output, or keep a harmless window focused).
+# Run: argent e2e run free-access-live-ios --platform ios --device <udid> --var PAIR_LINK=<link>
+version: 3
+requires:
+  platform: ios
+  runtimeKind: mobile
+steps:
+  - launch: com.thumble.ios
+  - await: { visible: { id: welcome-start }, timeout: 20000 }
+  - assert: { hidden: { id: welcome-restore } }
+  - await: { idle: true }
+  - tap: { id: welcome-start }
+  - await: { visible: { text: Scan pairing code }, timeout: 15000 }
+  - await: { idle: true }
+  - tap: { text: Later }
+  - await: { visible: { id: tour-start }, timeout: 15000 }
+  - await: { idle: true }
+  - tap: { id: tour-skip-to-connect }
+  # See qa-ios-controller-orientation: the first tap can land during the rotation.
+  - wait: 2000
+  - when: { visible: { id: tour-start } }
+    steps:
+      - await: { idle: true }
+      - tap: { id: tour-skip-to-connect }
+  - await: { visible: { id: tour-later }, timeout: 15000 }
+  - await: { idle: true }
+  - tap: { id: tour-later }
+  - await: { visible: { id: controller-landscape }, timeout: 15000 }
+  - await: { idle: true }
+  - echo: Pair from the receiver's link; expect a connection with no plan screen
+  - tool: open-url
+    args: { url: "{{var:PAIR_LINK}}", bundleId: com.thumble.ios }
+  - when: { visible: { text: { equals: Open } } }
+    steps:
+      - tap: { text: { equals: Open } }
+  - await: { visible: { id: controller-connection, text: Computer connected }, timeout: 30000 }
+  - await: { visible: { id: controller-landscape }, timeout: 15000 }
+  # The unlock notice appears three seconds after pairing if no grant arrived.
+  - wait: 5000
+  - assert: { hidden: { id: unlock-notice } }
+  - echo: Press A; the receiver should report it
+  - tap: { text: { equals: A } }
+  - wait: 1000
+  - assert: { hidden: { id: unlock-notice } }
+  - assert: { visible: { id: controller-connection, text: Computer connected } }
