@@ -15,7 +15,7 @@ steps:
   - assert: { hidden: { id: welcome-restore } }
   - assert: { hidden: { text: I already have a plan } }
   - assert: { hidden: { text: Restore } }
-  - assert: { visible: { text: { contains: The controller is free } } }
+  - assert: { visible: { text: The controller is free } }
   - tap: { id: welcome-start }
   - await: { visible: { text: Scan pairing code }, timeout: 15000 }
   - await: { idle: true }
