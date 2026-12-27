@@ -40,7 +40,7 @@ export default function WelcomeScreen() {
   </View>;
   return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
     <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
-    {landscape ? <ScrollView alwaysBounceVertical={false} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingVertical: 12 }}>
+    {landscape ? <ScrollView removeClippedSubviews={false} alwaysBounceVertical={false} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingVertical: 12 }}>
       <Wordmark size={26} />
       <View style={{ flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 24, paddingBottom: 12 }}>
         <View style={{ flex: 1 }}>{copy}</View>
