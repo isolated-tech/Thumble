@@ -1,0 +1,31 @@
+# Free access on an installed, set-up phone against a packaged receiver.
+#
+# Prerequisites: a free-access build installed over an existing, onboarded copy, and
+# a release Thumble Receiver (not the Local Test Receiver, which unlocks by itself)
+# on the same Wi-Fi with no valid grant. Pass its current pairing link, which expires
+# after two minutes:
+#   argent e2e run free-access-live-upgrade-ios --platform ios --device <id> --var 'PAIR_LINK=thumble://pair?data=...'
+# If pairing reports "Could not reach computer" right after installing over another
+# build, iOS may hold a stale Local Network permission: turn it off and on for Thumble.
+# Side effects: replaces the phone paired with that receiver, stores a 7-day grant on
+# it, adds usage events to the live service and presses A on the virtual gamepad.
+# Check on the computer: receiver-status.json reports "pro": true, and a receiver
+# started with TAPPING_INPUT_AUDIT_FILE logs the A press.
+version: 3
+requires:
+  platform: ios
+steps:
+  - launch: com.thumble.ios
+  - await: { visible: { id: controller-landscape }, timeout: 20000 }
+  - await: { idle: true }
+  - tool: open-url
+    args: { url: "{{var:PAIR_LINK}}", bundleId: com.thumble.ios }
+  - await: { visible: { id: controller-connection, text: Computer connected }, timeout: 30000 }
+  - await: { visible: { id: controller-landscape }, timeout: 15000 }
+  # The unlock notice appears three seconds after pairing if no grant arrived.
+  - wait: 5000
+  - assert: { hidden: { id: unlock-notice } }
+  - tap: { text: { equals: A } }
+  - wait: 1000
+  - assert: { hidden: { id: unlock-notice } }
+  - assert: { visible: { id: controller-connection, text: Computer connected } }
