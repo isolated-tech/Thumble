@@ -8,6 +8,12 @@ The purchase verifier processes signed store proofs and generated device IDs in
 real time, does not persist a customer database, and does not log proof contents.
 Apple excludes real-time, discarded request data from its collection definition.
 
+Free access (December 2026) also changes it: the access service keeps a keyed hash of the
+installation ID with platform, app version, whether the phone has played and the time,
+for about three months. Declare **Device ID** and **Product Interaction** for App
+Functionality and **Analytics**, not used for tracking. The same applies to Google Play's
+Data safety form. Update both before a free-access build reaches production.
+
 Optional cloud changes the declaration. The current Better Auth/D1 migration
 stores name, email, provider account/user IDs, sessions (IP/user-agent), cloud
 profiles/revisions, devices and delivery status. Review the final implementation

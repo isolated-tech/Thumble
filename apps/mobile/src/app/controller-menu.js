@@ -8,6 +8,7 @@ import config from '../../../../config/monetization.json';
 import { connection } from '../connection';
 import { cloud } from '../cloud/store';
 import { purchases } from '../purchases/store';
+import { showsPlans } from '../purchases/core';
 import { planSummary } from '../purchases/plan-summary';
 import { onboarding } from '../onboarding';
 import { review } from '../review';
@@ -29,6 +30,7 @@ export default function ControllerMenu() {
   const displayedProfile = AI_CONTROLLER_GENERATOR_ENABLED && network.phase === 'offline' ? cloudState.selected?.profile ?? layout.profile : layout.profile;
   const plan = planSummary(purchase, config);
   const offline = network.phase === 'offline';
+  const plans = showsPlans(purchase, config);
   const needsPlan = purchase.loaded && purchase.status !== 'active';
   function close() { if (router.canGoBack()) router.back(); else router.replace('/'); }
   const items = [
@@ -38,7 +40,7 @@ export default function ControllerMenu() {
     ['Controllers', displayedProfile.name, '/profiles'],
     ['Getting started', online ? 'Connected · set up your game next' : 'Make it yours, connect, set up your game', '/onboarding'],
     ['Replay the tour', 'Pick a preset, customize, connect', 'tour'],
-    ['Plan & billing', plan.detail, '/pro'],
+    ...(plans ? [['Plan & billing', plan.detail, '/pro']] : []),
     ...(AI_CONTROLLER_GENERATOR_ENABLED ? [['AI to game', 'Connect your AI to a controller', '/journey'], ['Cloud controllers', 'Saved in your account', '/cloud']] : [['Cloud account', 'Sign in and manage your account', '/cloud']]),
   ];
   const status = <View style={[s.status, landscape ? { width: 290 } : {}]}>
@@ -53,12 +55,12 @@ export default function ControllerMenu() {
         {offline && <Text style={s.action}>Connect ›</Text>}</View>
       <Text numberOfLines={2} style={ui.muted}>{displayedProfile.name}{network.detail ? ` · ${network.detail}` : ''}</Text>
     </Pressable>
-    <Pressable accessibilityRole={needsPlan ? 'button' : undefined} disabled={!needsPlan} testID="menu-plan" onPress={() => router.replace('/pro')} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
+    {plans && <Pressable accessibilityRole={needsPlan ? 'button' : undefined} disabled={!needsPlan} testID="menu-plan" onPress={() => router.replace('/pro')} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text }}>{plan.label}</Text>
         {needsPlan && <Text style={s.action}>See plans ›</Text>}</View>
       {plan.total > 0 && <Meter filled={plan.filled} total={plan.total} />}
       <Text style={ui.muted}>{plan.detail}</Text>
-    </Pressable>
+    </Pressable>}
     <View style={{ flex: landscape ? 1 : 0 }} />
     <Button onPress={close}>Back to your game</Button>
   </View>;

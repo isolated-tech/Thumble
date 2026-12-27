@@ -9,6 +9,7 @@ export function validateMonetization(config, app) {
   if (config.productId !== 'thumble_pro_lifetime' || config.trialDays !== 7 ||
       keys.some(key => !PLAN_IDS.includes(config.products?.[key]) || config.products?.[key] !== products[key]) || new Set(Object.values(config.products ?? {})).size !== keys.length ||
       config.products?.lifetime !== config.productId) errors.push('Configure all six distinct plan products, the existing lifetime entitlement and the 7-day trial.');
+  if (typeof config.freeAccess !== 'boolean') errors.push('Set freeAccess to true (the controller is free) or false (a plan is required).');
   if (keys.some(key => !Number.isFinite(config.listPricesUSD?.[key]) || config.listPricesUSD[key] <= 0)) errors.push('Configure positive US list prices for every plan; actual purchase prices come from the store.');
   if (!/^[A-Za-z0-9+/]{43}=$/.test(config.entitlementPublicKey) || Buffer.from(config.entitlementPublicKey, 'base64').length !== 32) errors.push('Set the raw 32-byte Ed25519 entitlement public key.');
   for (const key of ['entitlementServiceURL', 'privacyURL', 'termsURL', 'supportURL']) {

@@ -8,6 +8,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
+    // Set to "false" and deploy to require plans again for every app version.
+    "FREE_ACCESS": "true",
     "APPLE_ENVIRONMENT": "Production",
     "APPLE_REVIEW_SANDBOX_ENABLED": "true",
     "APPLE_BUNDLE_ID": "com.thumble.ios",
@@ -15,5 +17,6 @@
     "GOOGLE_PACKAGE_NAME": "com.thumble.android"
   },
   "ratelimits": [{ "name": "PURCHASE_LIMITER", "namespace_id": "17002", "simple": { "limit": 30, "period": 60 } }],
+  "analytics_engine_datasets": [{ "binding": "USAGE", "dataset": "thumble_usage" }],
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }
