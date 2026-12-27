@@ -1,0 +1,20 @@
+# Welcome screen held sideways, iOS: the headline and the drawn controller sit side by side, without overlap.
+# Prerequisites: a build of com.thumble.ios made with EXPO_PUBLIC_E2E_RESET=true, or a fresh install
+# (the welcome screen only shows before first-run setup). No computer is needed.
+# Side effects: with an E2E_RESET build, resets first-run setup in the app. Turns the device back to portrait.
+version: 3
+requires:
+  platform: ios
+steps:
+  - launch: { ios: { app: com.thumble.ios, url: "thumble://debug-reset" } }
+  - await: { visible: { id: welcome-start }, timeout: 20000 }
+  - tool: rotate
+    args: { orientation: LandscapeLeft }
+  - await: { idle: true }
+  - await: { visible: { id: welcome-start }, timeout: 15000 }
+  - assert: { visible: { id: welcome-headline } }
+  - assert: { visible: { id: welcome-art } }
+  - script: { path: ../../tools/mobile/welcome-layout.mjs, timeout: 60000 }
+shutdown:
+  - tool: rotate
+    args: { orientation: Portrait }
