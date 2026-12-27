@@ -7,6 +7,9 @@ import path from 'node:path';
 import { assertJourneyReport, assertSmokeReport, sourceIdentity } from '../mobile/common.mjs';
 import { verifyManifest } from '../mobile/release-manifest.mjs';
 
+// argent 0.32's words, as they failed two good runs on 2026-12-27.
+const smallMotion = 'the screen settled, but a small part of it was still changing while it did — a spinner, a caret, a progress dot. If it is a loading spinner then the screen had not finished loading.';
+
 function fixture() {
   const source = { commit: 'a'.repeat(40), tree: 'b'.repeat(40), dirty: false };
   const app = { bundleId: 'com.thumble.ios', version: '1.0.0', buildNumber: '7', platform: 'iPhoneOS',
@@ -59,11 +62,24 @@ test('a skipped, failed, empty, or warning-bearing launch report cannot count as
     value => { value.steps[4].status = 'skipped'; },
     value => { value.steps[2].status = 'fail'; },
     value => { value.steps[3].reason = 'tree unreadable'; },
+    value => { value.steps[3].warning = 'the screen could not be read'; },
+    value => { value.steps[3].warnings = ['the screen could not be read']; },
+    value => { value.steps[4].warning = smallMotion; },
+    value => { value.steps[3].warning = smallMotion; value.steps[4].status = 'fail'; },
   ]) {
     const invalid = structuredClone(report);
     mutate(invalid);
     assert.throws(() => assertSmokeReport(invalid));
   }
+});
+
+test('a launch report passes when only a small spot on the settled screen was still moving', () => {
+  const report = { e2eTest: 'qa-ios-release-launch', ok: true, passed: 5,
+    steps: ['script', 'launch', 'await', 'idle', 'assert'].map(kind => ({ kind, status: 'pass' })) };
+  report.steps[3].warning = smallMotion;
+  assertSmokeReport(report);
+  report.steps[4] = { kind: 'assert', status: 'fail', reason: 'no element matched' };
+  assert.throws(() => assertSmokeReport(report), /assert \(fail\): no element matched/, 'the error names what went wrong');
 });
 
 test('release source validation rejects both uncommitted edits and untracked source', () => {
