@@ -3,7 +3,8 @@
 # (thumble://debug-reset does nothing without it). No computer is needed.
 # Side effects: resets first-run setup in the app and leaves it on the pairing step.
 # Not covered: pairing, "Computer connected", the missing unlock notice and an A press need a
-# receiver on the network; they were checked by hand and in the receiver's input audit.
+# receiver on the network, which a self-contained test cannot start; the server side is covered
+# by tools/test/free-access.test.js.
 version: 3
 requires:
   platform: android
