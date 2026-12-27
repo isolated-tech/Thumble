@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import config from '../../../../config/monetization.json';
@@ -14,7 +14,9 @@ const manageURL = ios ? 'https://apps.apple.com/account/subscriptions' : 'https:
 
 // Shown when a trial or plan lapses. The controller has already released every
 // input; pairing, controllers and calibration stay on this phone.
-export default function ExpiredScreen() {
+export default function Expired() { return config.freeAccess ? <Redirect href="/" /> : <ExpiredScreen />; }
+
+function ExpiredScreen() {
   const purchase = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
   const { width, height } = useWindowDimensions();
   const landscape = width > height;

@@ -1,3 +1,7 @@
+// While config.freeAccess is on the controller is free: the phone asks for its receiver
+// grant without a purchase and no plan is offered. Everything below still serves
+// players who already have a plan, and the paywall if freeAccess is turned off.
+//
 // Hard paywall: weekly/yearly subscriptions with a store-run 7-day trial, plus
 // Lifetime. Apple also offers Family variants; Google Play has none. Prices
 // always come from the store catalog. An unavailable catalog shows no prices.
@@ -36,6 +40,9 @@ function formatAmount(value, currency) {
 }
 export const familyAvailable = platform => platform === 'ios';
 
+/** Plans only appear when they are for sale, or to a player who has one to manage. */
+export const showsPlans = (state, config) => config.freeAccess !== true || state.status === 'active';
+
 /** What the root gate shows. Development builds without store access may pass. */
 export function accessGate(state, { allowUnconfigured = false } = {}) {
   if (state.status === 'active') return 'open';
@@ -45,7 +52,14 @@ export function accessGate(state, { allowUnconfigured = false } = {}) {
   return 'paywall';
 }
 
-export function createPurchaseStore(native, config, fetcher = fetch) {
+/**
+ * @param {any} native @param {any} config @param {any} [fetcher]
+ * @param {{ platform?: string, version?: string, playedStorage?: { read: () => Promise<string | null>, write: (value: string) => Promise<void> } }} [app]
+ */
+export function createPurchaseStore(native, config, fetcher = fetch, { platform = '', version = '', playedStorage } = {}) {
+  const free = config.freeAccess === true;
+  // Whether this phone has ever sent input to a game; reported with free access.
+  let played = false;
   let state = { loaded: false, busy: false, status: 'unknown', productId: '', proof: '', platform: '', kind: 'lifetime', expiresAt: null, inTrial: false, willRenew: false, catalog: [], error: '', unavailable: !native };
   const listeners = new Set();
   let refreshing = null;
@@ -81,8 +95,14 @@ export function createPurchaseStore(native, config, fetcher = fetch) {
           const [value, catalog] = await Promise.all([native.status(), native.catalog ? native.catalog(ids()).catch(() => null) : null]);
           if (started !== generation) return;
           update({ ...entitlement(value), catalog: Array.isArray(catalog) ? catalog : [], loaded: true, error: '', unavailable: !Array.isArray(catalog) || catalog.length === 0 });
-          await purchases.verifyOnMac();
-        } catch (error) { update({ loaded: true, catalog: [], unavailable: true, error: error.message }); }
+        } catch (error) {
+          update({ loaded: true, catalog: [], unavailable: true, error: free ? '' : error.message });
+          if (!free) return;
+        }
+        // A new grant briefly pauses play, so a working free one is left alone here;
+        // each new connection renews it.
+        if (free && !state.proof && connector?.accessSnapshot()?.pro) return;
+        try { await purchases.verifyOnMac(); } catch (error) { update({ error: error.message }); }
       }).finally(() => { refreshing = null; });
       return refreshing;
     },
@@ -105,17 +125,30 @@ export function createPurchaseStore(native, config, fetcher = fetch) {
     restore: () => purchases.act('restore'),
     // Development builds only: continue without a plan for simulator testing.
     bypass: () => update({ devBypass: true }),
-    async verifyOnMac() {
+    /** Input the computer accepted. Called on every touch, so it only acts once per phone. */
+    played() {
+      if (!free || played) return;
+      played = true;
+      void playedStorage?.write('1').catch(() => {});
+      // Counted now, because someone who plays once may never connect again. The grant
+      // that comes back is dropped: delivering it would pause the game.
+      void purchases.verifyOnMac({ deliver: false }).catch(() => {});
+    },
+    async loadPlayed() { try { if (await playedStorage?.read() === '1') played = true; } catch { /* Counted again at worst. */ } },
+    async verifyOnMac({ deliver = true } = {}) {
       const access = connector?.accessSnapshot();
-      if (!access || !state.proof) return;
+      if (!access || (!state.proof && !free)) return;
       if (!config.entitlementServiceURL) throw Error('Purchase verification is not configured yet. Your store purchase can be restored later.');
       if (!config.entitlementServiceURL.startsWith('https://')) throw Error('Purchase verification requires a secure service.');
       const receiverId = access.receiverId, nonce = access.nonce, proof = state.proof;
       const response = await fetcher(`${config.entitlementServiceURL.replace(/\/$/, '')}/v1/grants`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform: state.platform, productId: state.productId || config.productId, proof: state.proof, receiverId, nonce, phoneId: connector.phoneId }), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ platform: state.platform || platform, ...(free ? { free: true, version, played } : {}),
+          ...(proof ? { productId: state.productId || config.productId, proof } : {}), receiverId, nonce, phoneId: connector.phoneId }), signal: AbortSignal.timeout(15000),
       });
+      if (!response.ok && free) throw Error(response.status === 403 ? 'Update Thumble to keep playing.' : 'Thumble couldn’t unlock your controls. Check this phone’s internet connection and try again.');
       if (!response.ok) throw Error('Your plan could not be verified. Retry Restore Purchases.');
+      if (!deliver) return;
       const grant = await response.json();
       // Ignore a response for an old pairing, even when the new Computer has the same name.
       const current = connector?.accessSnapshot();

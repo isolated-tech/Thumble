@@ -8,6 +8,8 @@ steps:
   - launch: com.thumble.ios
   - await: { visible: { id: welcome-start }, timeout: 15000 }
   - await: { idle: true }
+  # The controller is free (freeAccess): nothing here offers or restores a plan.
+  - await: { hidden: { id: welcome-restore }, timeout: 2000 }
   - tap: { id: welcome-start }
   - await: { visible: { text: Scan pairing code }, timeout: 15000 }
   - await: { idle: true }
@@ -32,6 +34,8 @@ steps:
   - tap: { id: controller-menu }
   - await: { visible: { text: Back to your game }, timeout: 15000 }
   - await: { idle: true }
+  - await: { hidden: { id: menu-plan }, timeout: 2000 }
+  - await: { hidden: { text: Plan & billing }, timeout: 2000 }
   - tap: { text: Stick calibration }
   - await: { visible: { text: Fine-tune your thumbs. }, timeout: 15000 }
   - await: { idle: true }

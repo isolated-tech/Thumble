@@ -1,5 +1,6 @@
 {
   "productId": "thumble_pro_lifetime",
+  "freeAccess": true,
   "trialDays": 7,
   "products": {
     "weekly": "thumble_weekly",

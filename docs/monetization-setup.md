@@ -3,7 +3,48 @@
 The implementation uses StoreKit 2 on iOS and Google Play Billing 8.3 on Android.
 There is no RevenueCat dependency.
 
+## Free access (December 2026)
+
+The controller is free. Only future extras would be charged for, so nothing records who
+was an early user. Two switches control it:
+
+- `freeAccess` in `config/monetization.json` (built into the app): hides the paywall,
+  expired screen, restore buttons and plan menu, and makes the phone send `free: true`.
+  A player with an active plan still sees **Plan & billing** with the store's manage link.
+- `FREE_ACCESS` on the `thumble-purchases` Worker: `"true"` signs a 7-day grant for
+  requests with `free: true`. Any other value refuses them with 403.
+
+Receivers are unchanged: they accept the same signed grant. App versions that don't send
+`free` keep needing a plan, even while `FREE_ACCESS` is on. A purchase proof is always
+verified first (that also acknowledges Google purchases) and falls back to free access.
+`apps/entitlements/src/server.js`, the local Node server, has no free access.
+
+### Deploy
+
+Deploy the Worker **before** an app build with `freeAccess` ships, or new installs stay
+locked. The privacy policy must be live before then too.
+
+```sh
+cd apps/entitlements
+openssl rand -hex 32 | npx wrangler secret put USAGE_HASH_KEY -c wrangler.production.jsonc
+npx wrangler deploy -c wrangler.production.jsonc
+```
+
+Analytics Engine must be enabled once for the Cloudflare account. Keep `USAGE_HASH_KEY`
+stable: a new key makes every phone look new.
+
+### Usage
+
+Each grant request from a free-access version writes one point to the `thumble_usage`
+dataset: a keyed hash of the phone ID, platform, app version, whether the phone has ever
+sent input to a game, and `free` or `plan`. Cloudflare keeps it for three months.
+`node tools/usage-report.mjs` (needs `CLOUDFLARE_ACCOUNT_ID` and a `CLOUDFLARE_API_TOKEN`
+with Account Analytics read) prints phones connected → played → came back within 7 days.
+Installs come from the stores.
+
 ## Compatibility before purchase (November 2026)
+
+This section and the ones below describe `freeAccess` off, and app versions from before it.
 
 Welcome opens receiver setup before purchase. Pairing, profile delivery, editing
 and local practice are available without a plan. Sending gameplay input and chat

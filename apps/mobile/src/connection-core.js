@@ -42,7 +42,7 @@ export class Connection {
     this.native.send(JSON.stringify({ type: 'access-resume' }));
   }
   sendGrant(grant) { if (this.view.phase === 'connected') this.native.send(JSON.stringify({ type: 'access-grant', grant })); }
-  // Play needs a verified plan; the free demo time older receivers report is ignored.
+  // Play needs a signed grant; the free demo time older receivers report is ignored.
   get canPlay() { return !!this.access?.enabled && this.access.pro; }
 
   resetListeners = new Set();
@@ -412,7 +412,7 @@ export class Connection {
     if (error) request.reject(error); else request.resolve(request.result);
   }
   sendChat(text, channel) {
-    if (!this.canPlay) return Promise.reject(Error('Start a free trial or restore your plan to send chat.'));
+    if (!this.canPlay) return Promise.reject(Error('Your controls are still unlocking. Try chat again in a moment.'));
     const error = chatValidation(text, channel);
     if (error) return Promise.reject(Error(error));
     if (this.view.phase !== 'connected' || !this.view.chat || !this.lease || this.layoutPending) return Promise.reject(Error('Connect to an updated receiver to send chat.'));

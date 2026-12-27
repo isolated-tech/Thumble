@@ -4,6 +4,8 @@ steps:
   - launch: com.thumble.android
   - await: { visible: { id: welcome-start }, timeout: 15000 }
   - await: { idle: true }
+  # The controller is free (freeAccess): nothing here offers or restores a plan.
+  - await: { hidden: { id: welcome-restore }, timeout: 2000 }
   - tap: { id: welcome-start }
   - await: { visible: { text: Scan pairing code }, timeout: 15000 }
   - await: { idle: true }
