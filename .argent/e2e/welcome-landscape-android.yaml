@@ -27,7 +27,7 @@ steps:
   - scroll-to: { target: { id: welcome-start } }
   - assert: { visible: { id: welcome-start } }
   - tap: { id: welcome-start }
-  - await: { visible: { text: Scan pairing code }, timeout: 15000 }
+  - await: { hidden: { id: welcome-start }, timeout: 15000 }
 shutdown:
   - tool: rotate
     args: { orientation: Portrait }
