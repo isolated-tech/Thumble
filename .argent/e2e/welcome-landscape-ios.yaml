@@ -1,7 +1,11 @@
-# Welcome screen held sideways, iOS: the headline and the drawn controller sit side by side, without overlap.
-# Prerequisites: a build of com.thumble.ios made with EXPO_PUBLIC_E2E_RESET=true, or a fresh install
-# (the welcome screen only shows before first-run setup). No computer is needed.
-# Side effects: with an E2E_RESET build, resets first-run setup in the app. Turns the device back to portrait.
+# Welcome screen held sideways, iOS: the headline and the drawn controller sit side by side without
+# overlap, and at the largest accessibility text size the page scrolls to the "Check my setup" button.
+# Prerequisites: a build of com.thumble.ios made with EXPO_PUBLIC_E2E_RESET=true (thumble://debug-reset
+# returns first-run setup to Welcome, and that build adds a welcome-fit-clear marker once the app has
+# measured the headline and the drawing on screen). No computer is needed.
+# Side effects: resets first-run setup in the app, then leaves it on the pairing step. Sets the device's
+# text size to the largest accessibility size for the second half and puts it back to Large, and turns the
+# device back to portrait.
 version: 3
 requires:
   platform: ios
@@ -14,7 +18,19 @@ steps:
   - await: { visible: { id: welcome-start }, timeout: 15000 }
   - assert: { visible: { id: welcome-headline } }
   - assert: { visible: { id: welcome-art } }
-  - script: { path: ../../tools/mobile/welcome-layout.mjs, timeout: 60000 }
+  - await: { visible: { id: welcome-fit-clear }, timeout: 10000 }
+  - assert: { hidden: { id: welcome-fit-overlap } }
+  - echo: Largest accessibility text size
+  - system-settings: { textSize: accessibility-extra-extra-extra-large }
+  - launch: { ios: { app: com.thumble.ios, url: "thumble://debug-reset" } }
+  - await: { visible: { id: welcome-headline }, timeout: 20000 }
+  - await: { idle: true }
+  - assert: { hidden: { id: welcome-fit-overlap } }
+  - scroll-to: { target: { id: welcome-start } }
+  - assert: { visible: { id: welcome-start } }
+  - tap: { id: welcome-start }
+  - await: { visible: { text: Scan pairing code }, timeout: 15000 }
 shutdown:
+  - system-settings: { textSize: large }
   - tool: rotate
     args: { orientation: Portrait }
