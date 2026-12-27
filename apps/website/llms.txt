@@ -23,7 +23,7 @@ AI generation, save and deliver tools are disabled. Agents cannot send gameplay 
 - [Download](https://thumble.io/download): Android app on Google Play, free Mac receiver, Windows and Linux previews.
 - [Setup guide](https://thumble.io/docs): install the receiver, pair, verify in a game; includes World of Warcraft setup with ConsolePort.
 - [Game guides](https://thumble.io/guides): game-specific setup, starting with World of Warcraft.
-- [Pricing](https://thumble.io/pricing): Weekly $0.99 and Yearly $29.99 with a 7-day free trial, or Lifetime $49.99 once; App Store family plans. Summary: [pricing.md](https://thumble.io/pricing.md).
+- [Pricing](https://thumble.io/pricing): The controller and receiver are free, with every feature included. Summary: [pricing.md](https://thumble.io/pricing.md).
 - [About](https://thumble.io/about)
 - [Support](https://thumble.io/support)
 - [Privacy](https://thumble.io/privacy)

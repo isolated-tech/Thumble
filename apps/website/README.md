@@ -13,13 +13,11 @@ game with controller support. General pages stay game-neutral; World of
 Warcraft content lives in the game guides (`/guides`, `/compare`) and in the
 clearly labeled WoW sections of `/docs`.
 
-Plans: Weekly $0.99 and Yearly $29.99 with 7-day free trials, Lifetime $49.99;
-App Store-only Family plans $1.99 / $49.99 / $89.99. Thumble for Android links to
+Price: the controller is free (`freeAccess`, December 2026) and nothing is for sale. Thumble for Android links to
 Google Play (`com.thumble.android`); the iPhone app links to its App Store listing
 (`https://apps.apple.com/app/thumble-phone-gamepad/id6826421489`, live since
-December 2026). Weekly and Yearly are auto-renewing subscriptions; `terms.html` and
-`privacy.html` describe subscriptions, trials and Lifetime (updated November 12,
-2026). AI controller generation is disabled.
+December 2026). `terms.html` and `privacy.html` still
+cover plans and trials bought in earlier app versions. AI controller generation is disabled.
 
 The Mac DMG is served separately by the `thumble-downloads` Worker at
 `/downloads/receiver-latest.dmg`; its source is in the current app repository at
