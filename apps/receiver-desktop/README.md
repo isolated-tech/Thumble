@@ -19,9 +19,10 @@ Implemented in the preview:
   The desktop window additionally handles Windows power broadcasts and Linux
   logind sleep/resume signals, immediately releasing the thread-safe output
   guard and closing the old connection while retaining the remembered phone.
-- Controller output requires a plan: signed Ed25519 plan grants (every plan and
-  free trial), cached for the paired phone, and explicit Resume. There is no free
-  demo time. The entitlement public key and wire fields match the existing purchase service.
+- Controller output requires access: the controller is free, and the phone app
+  grants access online with signed Ed25519 grants (renewed about once a week),
+  cached for the paired phone, and explicit Resume. Earlier buyers' plans still
+  work. The entitlement public key and wire fields match the existing entitlement service.
 - A terminal QR, configurable LAN interface/port, single-instance data-directory
   lock, clean signal shutdown, explicit dry-run mode, and packaged-runtime test.
 - Saved profile catalogs/selection, immutable cloud adoption, layout render
@@ -93,8 +94,8 @@ No router port forwarding is needed. Omitting `--port` chooses an available port
 on first launch and reuses it on later launches. If it is occupied, startup fails
 instead of silently changing the saved endpoint.
 
-Scan the QR in Thumble's **Connect computer** screen. Start a free trial or restore
-your plan in Thumble, then tap **Resume**.
+Scan the QR in Thumble's **Connect computer** screen. Thumble is free and
+grants access online, so keep the phone online about once a week, then tap **Resume**.
 The QR renews after expiry or disconnect. Ctrl+C releases the pad and exits.
 Keep the QR private; do not capture it in CI logs or share it with other people.
 The TLS identity, listener port, and phone-bound reconnect credential are stored
