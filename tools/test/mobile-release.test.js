@@ -116,3 +116,12 @@ test('a failed journey report names the failed steps and their recorded values',
     {kind:'assert',name:'landscape',status:'fail',reason:'orientation is portrait'}]};
   assert.throws(()=>assertJourneyReport(journey,'qa-x'), /every recorded requirement[^]*landscape \[assert\] status=fail reason="orientation is portrait"/);
 });
+
+test('a retry block that ran passes, but a failure inside it does not', () => {
+  const journey = {e2eTest:'qa-x',ok:true,passed:4,steps:[{kind:'launch',status:'pass'},
+    {kind:'when',status:'pass',reason:'condition met (visible id="tour-start")'},{kind:'tap',status:'pass'},{kind:'await',status:'pass'}]};
+  assert.doesNotThrow(()=>assertJourneyReport(journey,'qa-x'));
+  const failed=structuredClone(journey);failed.steps[2].status='fail';assert.throws(()=>assertJourneyReport(failed,'qa-x'));
+  const odd=structuredClone(journey);odd.steps[1].reason='timed out';assert.throws(()=>assertJourneyReport(odd,'qa-x'));
+  const other=structuredClone(journey);other.steps[2].reason='condition met';assert.throws(()=>assertJourneyReport(other,'qa-x'));
+});
