@@ -89,3 +89,19 @@ test('the release workflow keeps the contract interface and never ships a debug-
   // The signer check must run before the upload step.
   assert.ok(workflow.indexOf('Check the bundle is signed with the upload key') < workflow.indexOf('Upload to the internal track'));
 });
+
+test('third-party actions are pinned to commit SHAs', () => {
+  const uses = [...workflow.matchAll(/^\s*(?:- )?uses: (\S+)/gm)].map(m => m[1]);
+  assert.ok(uses.length > 0);
+  for (const ref of uses) assert.match(ref, /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/, ref);
+});
+
+test('project build code runs in a job without the signing environment or secrets', () => {
+  const jobs = workflow.split(/^jobs:\n/m)[1].split(/^  (?=[a-z]+:\n)/m);
+  const build = jobs.find(j => j.startsWith('build:'));
+  const release = jobs.find(j => j.startsWith('release:'));
+  assert.ok(build && release);
+  assert.doesNotMatch(build, /secrets\.|environment:|upload\.jks/);
+  assert.match(release, /environment: google-play/);
+  assert.doesNotMatch(release, /npm ci|gradlew|expo prebuild/);
+});
