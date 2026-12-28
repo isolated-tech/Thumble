@@ -110,3 +110,9 @@ test('Android launch reports are bound to their scenario and UI journeys fail cl
     const invalid=structuredClone(journey);mutate(invalid);assert.throws(()=>assertJourneyReport(invalid,journey.e2eTest));
   }
 });
+
+test('a failed journey report names the failed steps and their recorded values', () => {
+  const journey = {e2eTest:'qa-x',ok:false,passed:2,steps:[{kind:'launch',status:'pass'},{kind:'tap',status:'pass'},
+    {kind:'assert',name:'landscape',status:'fail',reason:'orientation is portrait'}]};
+  assert.throws(()=>assertJourneyReport(journey,'qa-x'), /every recorded requirement[^]*landscape \[assert\] status=fail reason="orientation is portrait"/);
+});

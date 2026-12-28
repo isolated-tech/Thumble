@@ -116,7 +116,14 @@ export function assertJourneyReport(report, name) {
   if (report.ok !== true || report.e2eTest !== name || !Array.isArray(report.steps) || report.steps.length < 3 ||
       report.passed + skipped !== report.steps.length || report.steps.some(step => optionalSkip(step) ? false :
         step.status !== 'pass' || step.reason || (step.kind !== 'idle' && (step.warning || step.warnings?.length)))) {
-    throw Error('UI journey did not pass every recorded requirement.');
+    const bad = (Array.isArray(report.steps) ? report.steps : []).filter(step => !optionalSkip(step) &&
+      (step.status !== 'pass' || step.reason || (step.kind !== 'idle' && (step.warning || step.warnings?.length))))
+      .map(step => `${step.name ?? step.kind} [${step.kind}] status=${step.status}` +
+        `${step.reason ? ` reason=${JSON.stringify(step.reason)}` : ''}` +
+        `${step.warning ? ` warning=${JSON.stringify(step.warning)}` : ''}` +
+        `${step.warnings?.length ? ` warnings=${JSON.stringify(step.warnings)}` : ''}`);
+    const summary = `ok=${report.ok} e2eTest=${report.e2eTest} (expected ${name}) passed=${report.passed} steps=${report.steps?.length}`;
+    throw Error(['UI journey did not pass every recorded requirement.', summary, ...bad].join('\n- '));
   }
   // Idle can report cosmetic movement (e.g. a fading scroll indicator). Screen
   // identities and measured orientation are separate hard requirements.
