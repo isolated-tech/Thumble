@@ -15,6 +15,21 @@ export const toolEnv = (env = process.env) => (utf8(env.LC_ALL) || (!env.LC_ALL 
   ? env
   : { ...env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' };
 
+// Print why a logged command failed, so the CI log is enough to diagnose it:
+// the failing steps of an argent JSON report, or else the end of the log.
+function explainFailure(log) {
+  try {
+    const text = readFileSync(log, 'utf8');
+    let steps = null;
+    try { steps = JSON.parse(text).steps; } catch { /* not a JSON report */ }
+    const failed = Array.isArray(steps) ? steps.filter(step => step.status !== 'pass' && step.status !== 'skip') : [];
+    const detail = failed.length
+      ? failed.map(step => JSON.stringify(step)).join('\n')
+      : text.split('\n').slice(-40).join('\n');
+    console.error(`--- ${path.basename(log)}: ${failed.length ? 'failing steps' : 'last lines'} ---\n${detail}`);
+  } catch { /* the original error is what matters */ }
+}
+
 export function run(command, args, { cwd = root, env = process.env, log } = {}) {
   const fd = log ? openSync(log, 'w') : null;
   try {
@@ -23,6 +38,7 @@ export function run(command, args, { cwd = root, env = process.env, log } = {}) 
       stdio: fd === null ? ['ignore', 'pipe', 'inherit'] : ['ignore', fd, fd],
     })?.trim();
   } catch (error) {
+    if (log) explainFailure(log);
     throw new Error(`${command} failed${log ? `; see ${log}` : ''}`, { cause: error });
   } finally {
     if (fd !== null) closeSync(fd);
