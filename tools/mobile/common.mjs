@@ -111,12 +111,23 @@ export function assertSmokeReport(report, name = 'qa-ios-release-launch') {
 const optionalSkip = step => step.status === 'skip' &&
   ((step.kind === 'when' && /^condition not met/.test(step.reason ?? '')) || step.reason === 'when block skipped');
 
+// argent gives a `when` block that ran a reason too ("condition met (...)"). That is the retry doing its job, not a
+// problem; the steps inside it are checked like any other.
+const ranOptional = step => step.kind === 'when' && step.status === 'pass' && /^condition met\b/.test(step.reason ?? '');
+const journeyProblem = step => !optionalSkip(step) && (step.status !== 'pass' || (step.reason && !ranOptional(step)) ||
+  (step.kind !== 'idle' && (step.warning || step.warnings?.length)));
+
 export function assertJourneyReport(report, name) {
   const skipped = Array.isArray(report.steps) ? report.steps.filter(optionalSkip).length : 0;
   if (report.ok !== true || report.e2eTest !== name || !Array.isArray(report.steps) || report.steps.length < 3 ||
-      report.passed + skipped !== report.steps.length || report.steps.some(step => optionalSkip(step) ? false :
-        step.status !== 'pass' || step.reason || (step.kind !== 'idle' && (step.warning || step.warnings?.length)))) {
-    throw Error('UI journey did not pass every recorded requirement.');
+      report.passed + skipped !== report.steps.length || report.steps.some(journeyProblem)) {
+    const bad = (Array.isArray(report.steps) ? report.steps : []).filter(journeyProblem)
+      .map(step => `${step.name ?? step.kind} [${step.kind}] status=${step.status}` +
+        `${step.reason ? ` reason=${JSON.stringify(step.reason)}` : ''}` +
+        `${step.warning ? ` warning=${JSON.stringify(step.warning)}` : ''}` +
+        `${step.warnings?.length ? ` warnings=${JSON.stringify(step.warnings)}` : ''}`);
+    const summary = `ok=${report.ok} e2eTest=${report.e2eTest} (expected ${name}) passed=${report.passed} steps=${report.steps?.length}`;
+    throw Error(['UI journey did not pass every recorded requirement.', summary, ...bad].join('\n- '));
   }
   // Idle can report cosmetic movement (e.g. a fading scroll indicator). Screen
   // identities and measured orientation are separate hard requirements.
