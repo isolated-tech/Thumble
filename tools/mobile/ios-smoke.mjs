@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { appIdentity, argentTool, assertJourneyReport, assertSmokeReport, directoryHash, fileHash, readJSON, root, run, sameSource, smokeTest, sourceIdentity, writeJSON } from './common.mjs';
 
-function buildSimulator({ output, target, source, allowDirty, derivedData = path.join(output, 'derived-data') }) {
+function buildSimulator({ output, target, source, allowDirty, derivedData }) {
   const temporary = allowDirty ? null : mkdtempSync(path.join(os.tmpdir(), 'thumble-simulator-source-'));
   const checkout = temporary ? path.join(temporary, 'source') : root;
   try {
@@ -28,6 +28,25 @@ function buildSimulator({ output, target, source, allowDirty, derivedData = path
   } finally {
     if (temporary) rmSync(temporary, { recursive: true, force: true });
   }
+}
+
+/**
+ * Builds the app (or takes `simApp`) and copies it to `output/install`, so a production-bundle test cannot alter the
+ * build product. A clean-source build in `output` is never reused, so its ~2.5 GB of DerivedData is deleted once the app
+ * is copied, or when the build fails; xcodebuild.log stays. A `--derived-data` folder and `--allow-dirty` builds, which
+ * the next run reuses, are kept.
+ */
+export function installApp({ output, simApp, derivedData, allowDirty = false, build }) {
+  const installedApp = path.join(output, 'install/Thumble.app');
+  const folder = derivedData ?? path.join(output, 'derived-data');
+  try {
+    simApp ??= build(folder);
+    rmSync(installedApp, { recursive: true, force: true });
+    cpSync(simApp, installedApp, { recursive: true });
+  } finally {
+    if (!derivedData && !allowDirty) rmSync(folder, { recursive: true, force: true });
+  }
+  return installedApp;
 }
 
 export function smoke(options) {
@@ -67,12 +86,8 @@ function validateLaunch({ output, device, simApp, productionApp, derivedData, al
   if (!target) throw new Error('No matching iPhone simulator. Install an iOS runtime in Xcode.');
   if (target.state !== 'Booted') argentTool('boot-device', { udid: target.udid, headless: true });
 
-  simApp ??= buildSimulator({ output, target, source, allowDirty, derivedData });
-
-  // Work on a copy so a production-bundle test cannot alter the build product.
-  const installedApp = path.join(output, 'install/Thumble.app');
-  rmSync(installedApp, { recursive: true, force: true });
-  cpSync(simApp, installedApp, { recursive: true });
+  const installedApp = installApp({ output, simApp, derivedData, allowDirty,
+    build: folder => buildSimulator({ output, target, source, allowDirty, derivedData: folder }) });
   if (productionApp) {
     cpSync(path.join(productionApp, 'main.jsbundle'), path.join(installedApp, 'main.jsbundle'));
     rmSync(path.join(installedApp, 'assets'), { recursive: true, force: true });
