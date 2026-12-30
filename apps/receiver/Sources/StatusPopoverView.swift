@@ -160,7 +160,7 @@ struct StatusPopoverView: View {
             LinkStrip(phoneDim: state == .waiting, live: state == .live)
             title(hero.title, hero.detail)
             if state == .plan {
-                Text("Start a free trial or restore your plan in Thumble on your phone, then tap **Resume** there.")
+                Text("Open Thumble on your phone to turn on controller access, then tap **Resume** there.")
                     .font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 9).fill(Color.thumbleAccent.opacity(0.08)))

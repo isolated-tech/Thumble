@@ -241,7 +241,7 @@ class ReceiverServer:
             if session.chat_busy:
                 raise ChatError('Another chat message is being delivered. Please wait.')
             if not self.access.pro:
-                raise ChatError('Start a free trial or restore your plan in Thumble on your phone.')
+                raise ChatError('Open Thumble on your phone to turn on controller access.')
             if not session.enabled or not self.access.running:
                 raise ChatError('Tap Resume on your phone, then send your message again.')
             if (session.layout_pending or type(message.get('revision')) is not int
