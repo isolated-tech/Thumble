@@ -1,11 +1,14 @@
-# Unpaid clean install. Recorded path; targets resolved against the native runner
-# after direct gesture capture incorrectly selected AXTextField for labelled buttons.
-# Prerequisite: build/mobile-smoke-session.json (written by tools/mobile/ios-smoke.mjs) names the app and simulator.
-# Side effects: reinstalls com.thumble.ios on that simulator.
-# No version/requires keys: CI pins argent 0.32.0, which rejects them.
+# Unpaid first run, iOS: Welcome through the tour to the landscape controller, its menu and stick calibration.
+# Targets are resolved against the native runner after direct gesture capture incorrectly selected AXTextField
+# for labelled buttons.
+# Prerequisites: a build of com.thumble.ios made with EXPO_PUBLIC_E2E_RESET=true (thumble://debug-reset
+# returns first-run setup to Welcome). No computer is needed.
+# Side effects: resets first-run setup in the app and leaves it on the landscape controller.
+version: 3
+requires:
+  platform: ios
 steps:
-  - script: { path: ../../tools/mobile/clean-install.mjs, timeout: 60000 }
-  - launch: com.thumble.ios
+  - launch: { ios: { app: com.thumble.ios, url: "thumble://debug-reset" } }
   - await: { visible: { id: welcome-start }, timeout: 15000 }
   - await: { idle: true }
   - tap: { id: welcome-start }
