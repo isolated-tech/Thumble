@@ -97,7 +97,7 @@ try {
   assert((await reported()).every(report => report === neutralReport), 'A phone without a plan produced output');
   send({ type: 'chat', id: 'unplanned-chat', revision, lease, text: 'hello', channel: 'say' });
   const chat = await until(() => messages.find(message => message.id === 'unplanned-chat'));
-  assert.equal(chat.error, 'Start a free trial or restore your plan in Thumble on your phone.');
+  assert.equal(chat.error, 'Open Thumble on your phone to turn on controller access.');
   console.log('PASS receiver: without a plan, layouts and profiles work but Resume, input and chat stay blocked with no free time');
   const privateKey = keys.privateKey.export({ type: 'pkcs8', format: 'pem' });
   const expiring = createGrant({ receiverId, phoneId, nonce: access.nonce, pro: true, until: Date.now() / 1000 + 2 }, privateKey);
