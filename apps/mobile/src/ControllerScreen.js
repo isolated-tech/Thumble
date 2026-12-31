@@ -5,7 +5,6 @@ import { usesPhoneCalibration } from './consoleport-sync';
 import { connection } from './connection';
 import { cloud } from './cloud/store';
 import { purchases } from './purchases/store';
-import config from '../../../config/monetization.json';
 import { review } from './review';
 import { useSetup } from './use-setup';
 import { Button as ThumbleButton, fonts, pad } from './ui/design';
@@ -128,6 +127,7 @@ function Screen({ tour = false }) {
   // The receiver unlocks once it has this phone's signed grant: a free one, or a
   // verified plan when plans are required. There is no free demo time.
   const exhausted = network.phase === 'connected' && access && !access.pro;
+  const { freeAccess } = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
   const [lost, setLost] = useState(false);
   const [planDismissed, setPlanDismissed] = useState(false);
   useEffect(() => {
@@ -274,8 +274,8 @@ function Screen({ tour = false }) {
         </Pressable>
       </View>}
       {coach && landscape && focused && setup.loaded && <Tour state={setup} save={saveSetup} connected={connected} connecting={connecting} rtt={network.rtt ?? null} pill={pill} onRelease={() => controller.releaseAll()} />}
-      {config.freeAccess && exhausted && !coach && !planDismissed && <UnlockNotice onDismiss={() => setPlanDismissed(true)} />}
-      {!config.freeAccess && exhausted && !coach && !planDismissed && <View style={s.overlay}><ScrollView removeClippedSubviews={false} style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
+      {freeAccess && exhausted && !coach && !planDismissed && <UnlockNotice onDismiss={() => setPlanDismissed(true)} />}
+      {!freeAccess && exhausted && !coach && !planDismissed && <View style={s.overlay}><ScrollView removeClippedSubviews={false} style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
         <Text style={[s.ovTag, { color: pad.y }]}>Setup connected · game input paused</Text>
         <Text style={s.ovTitle}>Ready to choose a plan?</Text>
         <Text style={s.ovBody}>Pairing and layout delivery are available before purchase. Turn on controller access to send controls to your game.</Text>
@@ -368,7 +368,7 @@ function UnlockNotice({ onDismiss }) {
   return <View style={s.overlay} testID="unlock-notice"><ScrollView removeClippedSubviews={false} style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
     <Text style={[s.ovTag, { color: pad.y }]}>Computer connected · game input paused</Text>
     <Text style={s.ovTitle}>Unlocking your controls…</Text>
-    <Text style={s.ovBody}>Thumble is free, but it checks in online about once a week. Make sure this phone has internet access, then try again.</Text>
+    <Text style={s.ovBody}>Thumble is free on this phone, but it checks in online about once a week. Make sure this phone has internet access, then try again.</Text>
     {!!purchase.error && <Text accessibilityRole="alert" style={s.ovError}>{purchase.error}</Text>}
     <ThumbleButton onPress={() => { void purchases.refresh(); }}>Try again</ThumbleButton>
     <ThumbleButton secondary onPress={() => router.push('/connect')}>Check receiver setup</ThumbleButton>

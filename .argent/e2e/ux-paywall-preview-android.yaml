@@ -1,0 +1,34 @@
+# Plans are required (Android): Welcome offers to restore a plan, and the paywall opens with its
+# controller preview.
+# Prerequisites: a build of com.thumble.android made with EXPO_PUBLIC_E2E_RESET=true
+# (thumble://debug-reset does nothing without it). No computer is needed.
+# Side effects: resets first-run setup, marks Welcome as seen and asks the store to restore purchases (no purchase).
+# Verifies: no chip sits on top of the paywall preview; tapping the preview or the
+# "Full screen" link beside its caption opens the full-screen preview, and ✕ closes it.
+version: 3
+requires:
+  platform: android
+steps:
+  - echo: Start from a reset app. Expect Welcome with a way to restore a plan
+  - launch: { android: { app: com.thumble.android, url: "thumble://debug-reset" } }
+  - await: { visible: { id: welcome-restore }, timeout: 20000 }
+  - await: { idle: true }
+  - assert: { hidden: { text: The controller is free } }
+  - echo: Tap I already have a plan; expect the paywall
+  - tap: { id: welcome-restore }
+  - await: { visible: { id: paywall-full-screen }, timeout: 15000 }
+  - await: { idle: true }
+  - assert: { visible: { id: paywall-cta } }
+  - echo: On the paywall. Tap the controller preview itself; expect the full-screen preview
+  - tap: { id: paywall-preview }
+  - await: { visible: { text: Preview · tap a modifier }, timeout: 10000 }
+  - await: { idle: true }
+  - tap: { text: Close preview }
+  - await: { hidden: { text: Preview · tap a modifier }, timeout: 10000 }
+  - await: { visible: { id: paywall-full-screen }, timeout: 10000 }
+  - echo: Tap the Full screen link beside the caption; expect the preview again
+  - tap: { id: paywall-full-screen }
+  - await: { visible: { text: Preview · tap a modifier }, timeout: 10000 }
+  - await: { idle: true }
+  - tap: { text: Close preview }
+  - await: { visible: { id: paywall-full-screen }, timeout: 10000 }
