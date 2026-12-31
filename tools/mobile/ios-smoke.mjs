@@ -18,9 +18,7 @@ function buildSimulator({ output, target, source, allowDirty, derivedData }) {
     }
     const mobile = path.join(checkout, 'apps/mobile');
     run('npx', ['--no-install', 'expo', 'prebuild', '--platform', 'ios', '--no-install'], { cwd: mobile, log: path.join(output, 'prebuild.log') });
-    // CocoaPods raises Encoding::CompatibilityError under a non-UTF-8 locale.
-    run('pod', ['install'], { cwd: path.join(mobile, 'ios'), log: path.join(output, 'pods.log'),
-      env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' } });
+    run('pod', ['install'], { cwd: path.join(mobile, 'ios'), log: path.join(output, 'pods.log') });
     console.log(`Building Release for ${target.name}.`);
     run('xcodebuild', ['-workspace', path.join(mobile, 'ios/Thumble.xcworkspace'), '-scheme', 'Thumble',
       '-configuration', 'Release', '-sdk', 'iphonesimulator', '-destination', `id=${target.udid}`,
