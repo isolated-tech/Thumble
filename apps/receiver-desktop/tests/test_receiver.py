@@ -497,7 +497,7 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             await socket.send(json.dumps(dict(type='chat', id='no-plan', revision=0, lease=ack['lease'],
                                               text='hello', channel='say')))
             result = await self.receive(socket, 'chat-result')
-            self.assertEqual(result['error'], 'Start a free trial or restore your plan in Thumble on your phone.')
+            self.assertEqual(result['error'], 'Open Thumble on your phone to turn on controller access.')
 
     async def test_wrong_token_binary_and_path_rejected(self):
         for mode in ('token', 'binary', 'path'):

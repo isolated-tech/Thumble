@@ -349,7 +349,7 @@ function homePage() {
     btn(isMac() ? 'Open System Settings' : 'Driver and permissions…', () => perform('setup-driver'), { class: 'btn pri' }), btn('Check again', () => perform('retry'))));
   if (snapshot.attention === 'plan') content.push(el('div', { class: 'banner info' }, ri('#0A64D8', 'phone'),
     el('div', { class: 'rt', style: { flex: 1 } }, el('b', {}, 'No active plan · every button was released'),
-      el('span', {}, 'Start a free trial or restore your plan in Thumble on your phone, then tap Resume there. Designing controllers still works.'))));
+      el('span', {}, 'Open Thumble on your phone to turn on controller access, then tap Resume there. Designing controllers still works.'))));
   if (unpaired) content.push(pairHero());
   else {
     const PILL = { live: ['ok', 'Live'], paused: ['warn', 'Paused'], waiting: ['warn', 'Phone away'], attention: ['warn', snapshot.attention === 'plan' ? 'Released' : 'Not connected'], none: ['', 'Not connected'] }[state];
