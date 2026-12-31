@@ -1,4 +1,7 @@
 # Unpaid clean install: Welcome reaches receiver compatibility checks without billing.
+version: 3
+requires:
+  platform: android
 steps:
   - script: { path: ../../tools/mobile/clean-install.mjs, timeout: 60000 }
   - launch: com.thumble.android
