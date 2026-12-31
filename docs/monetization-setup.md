@@ -3,10 +3,10 @@
 The implementation uses StoreKit 2 on iOS and Google Play Billing 8.3 on Android.
 There is no RevenueCat dependency.
 
-## Free access (December 2026)
+## Free access (December 2026, turned off again)
 
-The controller is free. Only future extras would be charged for, so nothing records who
-was an early user. Two switches control it:
+The controller was free in the app versions released from December 27, 2026 (iOS 1.1.3,
+Android 1.1.5 to 1.1.7). Plans are required again in later versions. Two switches control it:
 
 - `freeAccess` in `config/monetization.json` (built into the app): hides the paywall,
   expired screen, restore buttons and plan menu, and makes the phone send `free: true`.
@@ -19,7 +19,16 @@ Receivers are unchanged: they accept the same signed grant. App versions that do
 verified first (that also acknowledges Google purchases) and falls back to free access.
 `apps/entitlements/src/server.js`, the local Node server, has no free access.
 
-### Deploy
+### Turning it off
+
+1. Ship app versions with `freeAccess` off to 100% in both stores.
+2. Then set `FREE_ACCESS` to `"false"` and deploy the Worker. The free versions are refused
+   with "Update Thumble to keep playing" once their last grant (up to 7 days) runs out.
+
+In the other order, players on a free version are locked out with no update to install.
+Usage counts stop with it: only versions with `freeAccess` on send them.
+
+### Turning it on
 
 Deploy the Worker **before** an app build with `freeAccess` ships, or new installs stay
 locked. The privacy policy must be live before then too.

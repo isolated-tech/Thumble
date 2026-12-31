@@ -394,7 +394,7 @@ test('play needs a verified plan; free demo time from older receivers unlocks no
   h.connection.submit({ ...neutralState(), buttons: 1 });
   h.connection.resumePlay();
   assert.equal(h.sent.length, count);
-  await assert.rejects(h.connection.sendChat('hello', 'say'), /still unlocking/);
+  await assert.rejects(h.connection.sendChat('hello', 'say'), /Start a free trial or restore your plan/);
   h.connection.profilesSupported = true;
   const listing = h.connection.requestProfiles();
   const request = h.sent.at(-1);
