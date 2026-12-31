@@ -115,7 +115,7 @@ jobs:
       # the default port 3001. --force replaces a server a cancelled mini run left behind.
       - name: Install pinned simulator tooling and start its server
         run: |
-          npm install --global @swmansion/argent@0.32.0
+          npm install --global @swmansion/argent@0.40.0
           argent server start --detach --force --port 0
           argent server status
       # Cold-booting a simulator on a fresh runner can take longer than the
