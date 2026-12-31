@@ -278,7 +278,7 @@ function Screen({ tour = false }) {
       {!config.freeAccess && exhausted && !coach && !planDismissed && <View style={s.overlay}><ScrollView removeClippedSubviews={false} style={s.card} contentContainerStyle={{ gap: 10 }} accessibilityViewIsModal>
         <Text style={[s.ovTag, { color: pad.y }]}>Setup connected · game input paused</Text>
         <Text style={s.ovTitle}>Ready to choose a plan?</Text>
-        <Text style={s.ovBody}>Pairing and layout delivery are available before purchase. Start a store trial or restore your plan to send controls to your game.</Text>
+        <Text style={s.ovBody}>Pairing and layout delivery are available before purchase. Turn on controller access to send controls to your game.</Text>
         {!!access.error && <Text style={s.ovError}>{access.error}</Text>}
         <ThumbleButton onPress={() => { void purchases.refresh(); }}>Retry verification</ThumbleButton>
         <ThumbleButton secondary onPress={() => router.push('/pro')}>Plans and restore</ThumbleButton>

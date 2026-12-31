@@ -492,7 +492,7 @@ final class Receiver {
             let result: [String: Any] = ["type": "chat-result", "id": id, "error": reason]
             send(result, to: connection)
         }
-        guard pro else { reject("Start a free trial or restore your plan in Thumble on your phone."); return }
+        guard pro else { reject("Open Thumble on your phone to turn on controller access."); return }
         guard outputAllowed else { reject("Tap Resume on your phone, then send your message again."); return }
         guard !chatBusy else { reject("Another chat message is being delivered. Please wait."); return }
         guard !layoutPending, message["revision"] as? Int == profileRevision,
