@@ -6,7 +6,22 @@ There is no RevenueCat dependency.
 ## Free access (December 2026, turned off again)
 
 The controller was free in the app versions released from December 27, 2026 (iOS 1.1.3,
-Android 1.1.5 to 1.1.7). Plans are required again in later versions. Two switches control it:
+Android 1.1.5 to 1.1.7). Later versions need a plan, except on phones that first installed
+Thumble while it was free: those keep free access (owner decision, December 31, 2026).
+
+`freeInstall` in `config/monetization.json` says which phones those are. The answer is taken
+on the first launch of a version with plans and stored on the phone:
+
+- **iOS:** the first build ever downloaded with that Apple Account (`AppTransaction`) is one
+  of `iosBuilds`. This survives reinstalls and new phones.
+- **Android:** this copy was installed after `androidSince` and has been updated since, so it
+  was an earlier, free version. Reinstalling or changing phones loses it.
+
+A phone that installed Thumble earlier and only updated to a free version needs a plan.
+**Never turn `FREE_ACCESS` off on the Worker while this promise stands**: it would lock these
+phones, and everyone still on a free version.
+
+The two switches:
 
 - `freeAccess` in `config/monetization.json` (built into the app): hides the paywall,
   expired screen, restore buttons and plan menu, and makes the phone send `free: true`.
@@ -19,16 +34,7 @@ Receivers are unchanged: they accept the same signed grant. App versions that do
 verified first (that also acknowledges Google purchases) and falls back to free access.
 `apps/entitlements/src/server.js`, the local Node server, has no free access.
 
-### Turning it off
-
-1. Ship app versions with `freeAccess` off to 100% in both stores.
-2. Then set `FREE_ACCESS` to `"false"` and deploy the Worker. The free versions are refused
-   with "Update Thumble to keep playing" once their last grant (up to 7 days) runs out.
-
-In the other order, players on a free version are locked out with no update to install.
-Usage counts stop with it: only versions with `freeAccess` on send them.
-
-### Turning it on
+### Deploy
 
 Deploy the Worker **before** an app build with `freeAccess` ships, or new installs stay
 locked. The privacy policy must be live before then too.

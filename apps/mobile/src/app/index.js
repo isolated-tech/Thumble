@@ -8,7 +8,7 @@ import { useSetup } from '../use-setup';
 import { Button, colors, ui } from '../ui/design';
 
 // Pairing, local practice and compatibility checks never need a plan. The receiver
-// requires a signed grant for game input, which is free while freeAccess is on.
+// requires a signed grant for game input, which is free on a phone with free access.
 export default function Index() {
   const { practice } = useLocalSearchParams();
   const { state, error, setError } = useSetup();

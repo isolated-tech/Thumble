@@ -54,8 +54,8 @@ For bundled hardware testing without Metro, run `npx expo run:ios --configuratio
 Pairing, receiver setup checks, layout editing and phone-side practice are available
 before purchase. Game input and chat require an active plan or eligible store trial.
 The phone offers weekly, yearly and lifetime plans (iOS also Family) at the store's own
-localized prices. `freeAccess` in `config/monetization.json` is off; the app versions
-released from December 27, 2026 until it was turned off again had it on and offered no plans.
+localized prices. Phones that first installed Thumble while it was free
+(from December 27, 2026) keep free access; see `freeInstall` in `config/monetization.json`.
 
 The access service issues a signed grant bound to this phone and receiver for up to seven
 days, checking Apple/Google proofs when there are any. Expiry or revocation pauses output and releases held

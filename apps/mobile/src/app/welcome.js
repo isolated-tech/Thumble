@@ -1,11 +1,11 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { xboxProfile } from '@tapping/controller';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Eyebrow, Wordmark, colors, fonts, pad, scheme, ui } from '../ui/design';
-import config from '../../../../config/monetization.json';
+import { purchases } from '../purchases/store';
 import { E2E_RESET_ENABLED } from '../features';
 import { familyAvailable } from '../purchases/core';
 import { useSetup } from '../use-setup';
@@ -15,6 +15,7 @@ const HEADLINE_WIDTH = 372;
 
 export default function WelcomeScreen() {
   const { state, save, error } = useSetup();
+  const { freeAccess } = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
   const { width, height, fontScale } = useWindowDimensions();
   const landscape = width > height;
   const insets = useSafeAreaInsets();
@@ -39,7 +40,7 @@ export default function WelcomeScreen() {
     if (await save({ welcomeSeen: true })) router.replace(path);
     else setBusy(false);
   }
-  const footnote = `Mac · Windows · Linux${landscape ? '  ·  ' : '\n'}${config.freeAccess ? 'The controller is free' : `Check pairing before choosing a plan${familyAvailable(Platform.OS) ? ' · family plans' : ''}`}`;
+  const footnote = `Mac · Windows · Linux${landscape ? '  ·  ' : '\n'}${freeAccess ? 'The controller is free' : `Check pairing before choosing a plan${familyAvailable(Platform.OS) ? ' · family plans' : ''}`}`;
   const copy = <View style={{ gap: 12 }}>
     <Eyebrow>For games on your computer</Eyebrow>
     <Text accessibilityRole="header" testID="welcome-headline" ref={headline} onLayout={measure} style={[ui.title, { fontSize: landscape ? 34 : 34, lineHeight: 40 }]}>{'Eyes on the game.\nThumbs on your phone.'}</Text>
@@ -48,7 +49,7 @@ export default function WelcomeScreen() {
   </View>;
   const actions = <View style={{ gap: 12, ...(landscape ? { flexDirection: 'row', alignItems: 'center' } : {}) }}>
     <Button disabled={!state.loaded || busy} onPress={() => begin('/connect')} testID="welcome-start">Check my setup</Button>
-    {!config.freeAccess && <Button secondary disabled={!state.loaded || busy} onPress={() => begin('/pro?restore=1')} testID="welcome-restore">I already have a plan</Button>}
+    {!freeAccess && <Button secondary disabled={!state.loaded || busy} onPress={() => begin('/pro?restore=1')} testID="welcome-restore">I already have a plan</Button>}
   </View>;
   return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
     <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
@@ -64,14 +65,14 @@ export default function WelcomeScreen() {
     </ScrollView> : <View style={{ flex: 1, paddingHorizontal: 20, paddingBottom: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
         <Wordmark size={24} />
-        {!config.freeAccess && <Pressable accessibilityRole="button" onPress={() => begin('/pro?restore=1')} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.link }}>Restore</Text></Pressable>}
+        {!freeAccess && <Pressable accessibilityRole="button" onPress={() => begin('/pro?restore=1')} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.link }}>Restore</Text></Pressable>}
       </View>
       <View style={{ alignSelf: 'center', marginTop: 12, marginBottom: 24 }}><MiniPad width={art} /></View>
       {copy}
       <View style={{ flex: 1 }} />
       <View style={{ gap: 8 }}>
         <Button disabled={!state.loaded || busy} onPress={() => begin('/connect')} testID="welcome-start">Check my setup</Button>
-        {!config.freeAccess && <Button secondary disabled={!state.loaded || busy} onPress={() => begin('/pro?restore=1')} testID="welcome-restore">I already have a plan</Button>}
+        {!freeAccess && <Button secondary disabled={!state.loaded || busy} onPress={() => begin('/pro?restore=1')} testID="welcome-restore">I already have a plan</Button>}
       </View>
       <Text style={[ui.small, { textAlign: 'center', marginTop: 12 }]}>{footnote}</Text>
     </View>}

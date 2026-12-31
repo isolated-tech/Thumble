@@ -15,7 +15,7 @@ LOCAL REVIEW FLOW
 6. Dictation is optional. Allow microphone/speech access or type instead. Review and edit a transcript before sending. Local chat/input goes to the paired Mac, not our cloud controller service.
 
 MONETIZATION
-Setup, pairing, layout editing and practice on the phone work without a purchase. Sending controls or chat to the computer needs a plan: Weekly or Yearly, each with a 7-day free trial for eligible accounts, or Lifetime (one purchase, never renews). Family versions of all three use Family Sharing. Every plan includes every feature. Open Thumble menu > Plan & billing to buy, manage or restore. Version 1.1.3 was free and offered no plans; this version brings them back.
+Setup, pairing, layout editing and practice on the phone work without a purchase. Sending controls or chat to the computer needs a plan: Weekly or Yearly, each with a 7-day free trial for eligible accounts, or Lifetime (one purchase, never renews). Family versions of all three use Family Sharing. Every plan includes every feature. Open Thumble menu > Plan & billing to buy, manage or restore. Version 1.1.3 was free and offered no plans; this version brings them back. A player who first downloaded Thumble as 1.1.3 keeps free access and sees no plans.
 Purchase, restore and verification need internet. Prices come from StoreKit. The verifier checks Apple-signed transactions and their current store status, and the production endpoint supports Apple's sandbox during App Review.
 
 OPTIONAL CLOUD CONTROLLERS

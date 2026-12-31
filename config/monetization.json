@@ -1,6 +1,7 @@
 {
   "productId": "thumble_pro_lifetime",
   "freeAccess": false,
+  "freeInstall": { "iosBuilds": ["202612270636"], "androidSince": "2026-12-27T17:00:00Z" },
   "trialDays": 7,
   "products": {
     "weekly": "thumble_weekly",

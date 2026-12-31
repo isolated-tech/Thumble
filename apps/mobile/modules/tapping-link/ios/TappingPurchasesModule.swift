@@ -63,6 +63,16 @@ public final class TappingPurchasesModule: Module {
             @unknown default: throw PurchaseError.message("Purchase status is unavailable. Try Restore Purchases.")
             }
         }
+        // The build this Apple Account first downloaded; survives reinstalls and new phones.
+        // Simulators have no App Store record and would ask for an account.
+        AsyncFunction("installOrigin") { () async throws -> [String: Any] in
+            #if targetEnvironment(simulator)
+            return [:]
+            #else
+            guard case .verified(let app) = try await AppTransaction.shared else { return [:] }
+            return ["build": app.originalAppVersion]
+            #endif
+        }
         AsyncFunction("installationId") { () -> String in
             #if targetEnvironment(simulator)
             let id = UserDefaults.standard.string(forKey: "tapping.simulatorIdentity") ?? UUID().uuidString
