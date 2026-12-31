@@ -6,7 +6,7 @@ The [Mobile workflow](../../.github/workflows/mobile.yml) runs lint, typecheck, 
 
 Install the locked dependencies with `npm ci`. Run `npm run mobile:check` for the source checks. EAS also runs these checks inside its build workspace after dependency installation.
 
-On a Mac with Xcode, CocoaPods, and Argent 0.40.0 installed, run the launch check on a dedicated iPhone simulator. The launch test and the controller-orientation journey each reinstall Thumble before every pass (the shipping build has no reset link) and clears its app data on that simulator.
+On a Mac with Xcode, CocoaPods, and Argent 0.40.0 installed, run the launch check on a dedicated iPhone simulator. The launch test and the controller-orientation journey each reinstall Thumble before every pass (the release build has the reset link off; the runner's test builds turn it on) and clears its app data on that simulator.
 
 ```sh
 npm run mobile:smoke:ios -- --device SIMULATOR_UDID
