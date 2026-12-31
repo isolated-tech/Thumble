@@ -8,8 +8,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
-    // Set to "false" and deploy to require plans again for every app version.
-    "FREE_ACCESS": "true",
+    // "false" refuses the free app versions (iOS 1.1.3, Android 1.1.5 to 1.1.7): players must update.
+    "FREE_ACCESS": "false",
     "APPLE_ENVIRONMENT": "Production",
     "APPLE_REVIEW_SANDBOX_ENABLED": "true",
     "APPLE_BUNDLE_ID": "com.thumble.ios",

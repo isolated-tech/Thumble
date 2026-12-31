@@ -8,7 +8,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
-    "FREE_ACCESS": "true",
+    "FREE_ACCESS": "false",
     "APPLE_ENVIRONMENT": "Sandbox",
     "APPLE_BUNDLE_ID": "com.thumble.ios",
     "APPLE_APP_ID": "6826421489"
