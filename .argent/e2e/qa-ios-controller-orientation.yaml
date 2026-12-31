@@ -1,14 +1,15 @@
 # Unpaid first run, iOS: Welcome through the tour to the landscape controller, its menu and stick calibration.
 # Targets are resolved against the native runner after direct gesture capture incorrectly selected AXTextField
 # for labelled buttons.
-# Prerequisites: a build of com.thumble.ios made with EXPO_PUBLIC_E2E_RESET=true (thumble://debug-reset
-# returns first-run setup to Welcome). No computer is needed.
-# Side effects: resets first-run setup in the app and leaves it on the landscape controller.
+# Prerequisite: com.thumble.ios freshly installed (first run, Welcome next) and no computer. Shipping builds have no
+# reset link, so the clean install comes from the caller: tools/mobile/ios-smoke.mjs reinstalls the built app before
+# each pass; the isobot runner installs a fresh build before its first test.
+# Side effects: leaves first-run setup done and the app on the landscape controller.
 version: 3
 requires:
   platform: ios
 steps:
-  - launch: { ios: { app: com.thumble.ios, url: "thumble://debug-reset" } }
+  - launch: { ios: { app: com.thumble.ios } }
   - await: { visible: { id: welcome-start }, timeout: 15000 }
   - await: { idle: true }
   - tap: { id: welcome-start }
