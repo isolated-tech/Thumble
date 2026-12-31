@@ -1,6 +1,3 @@
-version: 3
-requires:
-  platform: android
 steps:
   - script:
       path: ../../tools/mobile/clean-install.mjs
