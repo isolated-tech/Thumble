@@ -6,7 +6,7 @@ const pages = new Set([
   '/guides/wow-controller-mac', '/guides/consoleport-mac-setup',
   '/guides/install-thumble-wow-addon', '/guides/wow-controller-not-detected-mac',
   '/guides/thumble-phone-mac-pairing', '/guides/iphone-controller-mac',
-  '/compare/wow-phone-vs-gamepad', '/compare/wow-controller-vs-keyboard-mouse-mac', '/guides/consoleport-keybindings-mac', '/guides/wow-addons-not-showing-mac', '/guides/wow-classic-controller-mac', '/guides/consoleport-spell-labels-not-syncing',
+  '/compare/phone-as-controller-apps', '/compare/wow-phone-vs-gamepad', '/compare/wow-controller-vs-keyboard-mouse-mac', '/guides/consoleport-keybindings-mac', '/guides/wow-addons-not-showing-mac', '/guides/wow-classic-controller-mac', '/guides/consoleport-spell-labels-not-syncing',
   '/guides/consoleport-wrong-action-modifier', '/guides/wow-controller-camera-reversed-mac',
 ]);
 const campaigns = {
