@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { stageWebsite } from '../build.mjs';
+import { addAppBanner, appBanner, stageWebsite } from '../build.mjs';
 
 test('deployment staging includes discovery, content and Functions while excluding maintenance data', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'thumble-site-stage-'));
@@ -30,5 +30,21 @@ test('deployment staging rejects symlinks into files outside the website', async
     await fs.writeFile(path.join(root, 'private.txt'), 'not public');
     await fs.symlink(path.join(root, 'private.txt'), path.join(source, 'leak.txt'));
     await assert.rejects(stageWebsite(source, path.join(root, 'output')), /must not contain symlinks/);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('every page of the site gets one App Store banner in its head', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'thumble-site-banner-'));
+  try {
+    await stageWebsite(new URL('../../../apps/website/', import.meta.url).pathname, root);
+    await addAppBanner(root);
+    await addAppBanner(root);
+    const pages = (await fs.readdir(root, { recursive: true })).filter(name => name.endsWith('.html') && !name.startsWith('google'));
+    assert.ok(pages.length > 10);
+    for (const name of pages) {
+      const html = await fs.readFile(path.join(root, name), 'utf8');
+      assert.equal(html.split('name="apple-itunes-app"').length, 2, name);
+      assert.ok(html.split('</head>')[0].includes(appBanner), name);
+    }
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
