@@ -4,8 +4,8 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { consolePortProfile, xboxProfile } from '@tapping/controller';
-import config from '../../../../config/monetization.json';
 import { connection } from '../connection';
+import { purchases } from '../purchases/store';
 import { consolePortSyncView } from '../consoleport-sync';
 import { testContext } from '../journey';
 import { nativeGamepad, setupSignals } from '../onboarding-core';
@@ -24,6 +24,7 @@ export default function ConnectScreen() {
   const { state, save, error, setError } = useSetup();
   const network = useSyncExternalStore(connection.subscribe, connection.snapshot);
   const layout = useSyncExternalStore(connection.subscribeProfile, connection.profileSnapshot);
+  const { freeAccess } = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
   const access = useSyncExternalStore(connection.subscribeAccess, connection.accessSnapshot);
   const online = network.phase === 'connected';
   const [catalog, setCatalog] = useState(null);
@@ -121,8 +122,8 @@ export default function ConnectScreen() {
     {stage === 3 && <>
       <Eyebrow inverse>{!native && sync.character ? `${sync.character} · ConsolePort found` : 'All three lights on'}</Eyebrow>
       <Text style={[ui.heading, { fontSize: 26, lineHeight: 28 }]}>{native ? 'Your gamepad is live.' : 'Your controls are on your phone.'}</Text>
-      <Text style={ui.muted}>{config.freeAccess ? 'Open your game and try a few buttons. Games need controller support; pairing alone does not prove a game works.' : 'Pairing and layout delivery work. Practice on your phone before choosing a plan. Game input needs an active plan or store trial; pairing alone does not prove game compatibility.'}</Text>
-      {!config.freeAccess && !access?.pro && <Button onPress={() => router.push('/pro')} testID="setup-choose-plan">Choose a plan</Button>}
+      <Text style={ui.muted}>{freeAccess ? 'Open your game and try a few buttons. Games need controller support; pairing alone does not prove a game works.' : 'Pairing and layout delivery work. Practice on your phone before choosing a plan. Game input needs an active plan or store trial; pairing alone does not prove game compatibility.'}</Text>
+      {!freeAccess && !access?.pro && <Button onPress={() => router.push('/pro')} testID="setup-choose-plan">Choose a plan</Button>}
       {landscape && <Button onPress={practice} testID="connect-practice">Open controller</Button>}
     </>}
     {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}

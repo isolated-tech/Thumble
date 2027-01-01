@@ -1,0 +1,51 @@
+# A phone that got Thumble while it was free, iOS: with no plan, the controller menu has no Plan & billing row, and the plan
+# and expired screens send you home.
+# Prerequisites: a build of com.thumble.ios made with EXPO_PUBLIC_E2E_RESET=true (thumble://debug-reset
+# does nothing without it). No computer is needed.
+# Not covered: how the phone finds out (AppTransaction needs an App Store install); see tools/test/free-access.test.js.
+# Side effects: marks the app as installed while free until the next debug-reset, resets first-run setup in the app, skips the tour and leaves the controller open.
+version: 3
+requires:
+  platform: ios
+steps:
+  - launch: { ios: { app: com.thumble.ios, url: "thumble://debug-reset?free=1" } }
+  - await: { visible: { id: welcome-start }, timeout: 20000 }
+  - await: { idle: true }
+  - tap: { id: welcome-start }
+  - await: { visible: { text: Scan pairing code }, timeout: 15000 }
+  - await: { idle: true }
+  - tap: { text: Later }
+  - await: { visible: { id: tour-start }, timeout: 15000 }
+  - await: { idle: true }
+  - tap: { id: tour-skip-to-connect }
+  # The first tap can land during the rotation to landscape; tap again if the intro stayed.
+  - wait: 2000
+  - when: { visible: { id: tour-start } }
+    steps:
+      - await: { idle: true }
+      - tap: { id: tour-skip-to-connect }
+  - await: { visible: { id: tour-later }, timeout: 15000 }
+  - await: { idle: true }
+  - tap: { id: tour-later }
+  - await: { visible: { id: controller-landscape }, timeout: 15000 }
+  - await: { idle: true }
+  - echo: Open the menu; expect rows for the controller but none for a plan
+  - tap: { id: controller-menu }
+  - await: { visible: { text: Edit layout }, timeout: 10000 }
+  - assert: { hidden: { text: Plan & billing } }
+  - assert: { hidden: { id: menu-plan } }
+  - echo: The plan and expired links must land on the controller
+  - tool: open-url
+    args: { url: "thumble://pro", bundleId: com.thumble.ios }
+  - when: { visible: { text: { equals: Open } } }
+    steps:
+      - tap: { text: { equals: Open } }
+  - await: { visible: { id: controller-landscape }, timeout: 15000 }
+  - assert: { hidden: { text: Choose a plan } }
+  - tool: open-url
+    args: { url: "thumble://expired", bundleId: com.thumble.ios }
+  - when: { visible: { text: { equals: Open } } }
+    steps:
+      - tap: { text: { equals: Open } }
+  - await: { visible: { id: controller-landscape }, timeout: 15000 }
+  - assert: { hidden: { text: Your free days or plan have ended. } }

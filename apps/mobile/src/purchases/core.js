@@ -1,6 +1,7 @@
-// While config.freeAccess is on the controller is free: the phone asks for its receiver
-// grant without a purchase and no plan is offered. Everything below still serves
-// players who already have a plan, and the paywall if freeAccess is turned off.
+// A phone has free access while config.freeAccess is on, or for good if Thumble was first
+// installed on it during the free days of December 2026 (config.freeInstall). It then asks
+// for its receiver grant without a purchase and is offered no plan. Every other phone
+// needs a plan.
 //
 // Hard paywall: weekly/yearly subscriptions with a store-run 7-day trial, plus
 // Lifetime. Apple also offers Family variants; Google Play has none. Prices
@@ -41,7 +42,19 @@ function formatAmount(value, currency) {
 export const familyAvailable = platform => platform === 'ios';
 
 /** Plans only appear when they are for sale, or to a player who has one to manage. */
-export const showsPlans = (state, config) => config.freeAccess !== true || state.status === 'active';
+export const showsPlans = state => state.freeAccess !== true || state.status === 'active';
+
+/**
+ * Whether Thumble was first installed while it was free. iOS knows the first build ever
+ * downloaded. Android only knows this copy's dates, so the answer must be taken on the
+ * first launch of a version with plans: an update from a free version, not a new install.
+ * @returns {boolean | null} null when the phone can't say yet
+ */
+export function installedWhileFree(origin, freeInstall) {
+  if (typeof origin?.build === 'string') return freeInstall.iosBuilds.includes(origin.build);
+  if (Number.isFinite(origin?.installedAt) && Number.isFinite(origin?.updatedAt)) return origin.installedAt >= Date.parse(freeInstall.androidSince) && origin.updatedAt > origin.installedAt;
+  return null;
+}
 
 /** What the root gate shows. Development builds without store access may pass. */
 export function accessGate(state, { allowUnconfigured = false } = {}) {
@@ -54,13 +67,13 @@ export function accessGate(state, { allowUnconfigured = false } = {}) {
 
 /**
  * @param {any} native @param {any} config @param {any} [fetcher]
- * @param {{ platform?: string, version?: string, playedStorage?: { read: () => Promise<string | null>, write: (value: string) => Promise<void> } }} [app]
+ * @param {{ platform?: string, version?: string, playedStorage?: { read: () => Promise<string | null>, write: (value: string) => Promise<void> }, freeInstallStorage?: { read: () => Promise<string | null>, write: (value: string) => Promise<void> } }} [app]
  */
-export function createPurchaseStore(native, config, fetcher = fetch, { platform = '', version = '', playedStorage } = {}) {
-  const free = config.freeAccess === true;
+export function createPurchaseStore(native, config, fetcher = fetch, { platform = '', version = '', playedStorage, freeInstallStorage } = {}) {
+  let free = config.freeAccess === true;
   // Whether this phone has ever sent input to a game; reported with free access.
   let played = false;
-  let state = { loaded: false, busy: false, status: 'unknown', productId: '', proof: '', platform: '', kind: 'lifetime', expiresAt: null, inTrial: false, willRenew: false, catalog: [], error: '', unavailable: !native };
+  let state = { freeAccess: free, loaded: false, busy: false, status: 'unknown', productId: '', proof: '', platform: '', kind: 'lifetime', expiresAt: null, inTrial: false, willRenew: false, catalog: [], error: '', unavailable: !native };
   const listeners = new Set();
   let refreshing = null;
   let connector = null;
@@ -82,6 +95,13 @@ export function createPurchaseStore(native, config, fetcher = fetch, { platform 
     };
   }
   const ids = () => Object.values(config.products ?? { lifetime: config.productId });
+  async function applyFree(value) {
+    free = value;
+    update({ freeAccess: value, error: '' });
+    // The refresh under way may already ask for the grant; a second request is harmless.
+    await refreshing;
+    await purchases.refresh();
+  }
   const purchases = {
     subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
     snapshot: () => state,
@@ -133,6 +153,26 @@ export function createPurchaseStore(native, config, fetcher = fetch, { platform 
       // Counted now, because someone who plays once may never connect again. The grant
       // that comes back is dropped: delivering it would pause the game.
       void purchases.verifyOnMac({ deliver: false }).catch(() => {});
+    },
+    /** Settles once per phone whether it keeps free access; the answer is stored. */
+    async loadFreeInstall() {
+      if (free || !config.freeInstall) return;
+      try {
+        let answer = await freeInstallStorage?.read();
+        if (answer !== '1' && answer !== '0') {
+          const result = installedWhileFree(await native?.installOrigin?.(), config.freeInstall);
+          if (result === null) return;
+          answer = result ? '1' : '0';
+          await freeInstallStorage?.write(answer);
+        }
+        if (answer !== '1') return;
+      } catch { return; /* Asked again on the next launch. */ }
+      await applyFree(true);
+    },
+    // Test builds only (debug-reset): act as a phone that was, or wasn't, installed while Thumble was free.
+    async setFreeInstall(value) {
+      await freeInstallStorage?.write(value ? '1' : '0');
+      await applyFree(value);
     },
     async loadPlayed() { try { if (await playedStorage?.read() === '1') played = true; } catch { /* Counted again at worst. */ } },
     async verifyOnMac({ deliver = true } = {}) {

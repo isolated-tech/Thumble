@@ -1,7 +1,7 @@
-# Free access, Android: with no plan, nothing on Welcome or in setup offers or restores one.
+# A phone that got Thumble while it was free, Android: with no plan, nothing on Welcome or in setup offers or restores one.
 # Prerequisites: a build of com.thumble.android made with EXPO_PUBLIC_E2E_RESET=true
 # (thumble://debug-reset does nothing without it). No computer is needed.
-# Side effects: resets first-run setup in the app and leaves it on the pairing step.
+# Side effects: marks the app as installed while free until the next debug-reset, resets first-run setup in the app and leaves it on the pairing step.
 # Not covered: pairing, "Computer connected", the missing unlock notice and an A press need a
 # receiver on the network, which a self-contained test cannot start; the server side is covered
 # by tools/test/free-access.test.js.
@@ -9,7 +9,7 @@ version: 3
 requires:
   platform: android
 steps:
-  - launch: { android: { app: com.thumble.android, url: "thumble://debug-reset" } }
+  - launch: { android: { app: com.thumble.android, url: "thumble://debug-reset?free=1" } }
   - await: { visible: { id: welcome-start }, timeout: 20000 }
   - await: { idle: true }
   - assert: { hidden: { id: welcome-restore } }

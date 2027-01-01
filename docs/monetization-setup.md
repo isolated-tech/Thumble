@@ -3,10 +3,25 @@
 The implementation uses StoreKit 2 on iOS and Google Play Billing 8.3 on Android.
 There is no RevenueCat dependency.
 
-## Free access (December 2026)
+## Free access (December 2026, turned off again)
 
-The controller is free. Only future extras would be charged for, so nothing records who
-was an early user. Two switches control it:
+The controller was free in the app versions released from December 27, 2026 (iOS 1.1.3,
+Android 1.1.5 to 1.1.7). Later versions need a plan, except on phones that first installed
+Thumble while it was free: those keep free access (owner decision, December 31, 2026).
+
+`freeInstall` in `config/monetization.json` says which phones those are. The answer is taken
+on the first launch of a version with plans and stored on the phone:
+
+- **iOS:** the first build ever downloaded with that Apple Account (`AppTransaction`) is one
+  of `iosBuilds`. This survives reinstalls and new phones.
+- **Android:** this copy was installed after `androidSince` and has been updated since, so it
+  was an earlier, free version. Reinstalling or changing phones loses it.
+
+A phone that installed Thumble earlier and only updated to a free version needs a plan.
+**Never turn `FREE_ACCESS` off on the Worker while this promise stands**: it would lock these
+phones, and everyone still on a free version.
+
+The two switches:
 
 - `freeAccess` in `config/monetization.json` (built into the app): hides the paywall,
   expired screen, restore buttons and plan menu, and makes the phone send `free: true`.

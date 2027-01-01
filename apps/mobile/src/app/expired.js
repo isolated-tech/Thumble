@@ -14,7 +14,10 @@ const manageURL = ios ? 'https://apps.apple.com/account/subscriptions' : 'https:
 
 // Shown when a trial or plan lapses. The controller has already released every
 // input; pairing, controllers and calibration stay on this phone.
-export default function Expired() { return config.freeAccess ? <Redirect href="/" /> : <ExpiredScreen />; }
+export default function Expired() {
+  const { freeAccess } = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
+  return freeAccess ? <Redirect href="/" /> : <ExpiredScreen />;
+}
 
 function ExpiredScreen() {
   const purchase = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
