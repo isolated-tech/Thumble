@@ -11,8 +11,9 @@ function json(value, status = 200) {
 const MAX_PHONES_PER_APP_TRANSACTION = 5;
 // Enrollment of phones that can't send proof is capped per network address and overall, and
 // can never stay open past this date, whatever FREE_ENROLLMENT_ENDS_AT says.
-const MAX_ENROLLMENTS_PER_IP = 10;
+const MAX_ENROLLMENTS_PER_ADDRESS = 10;
 const ENROLLMENT_HARD_END = Date.parse('2027-02-01T00:00:00Z');
+const ENROLLMENT_CLAIM_TTL = 30 * 86400;
 
 /** The enrollment window is open only for a well-formed UTC timestamp that is still ahead. Anything else is closed. */
 export function enrollmentOpen(env, now = Date.now()) {
@@ -26,45 +27,70 @@ function positiveInteger(value) {
   return typeof value === 'string' && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : 0;
 }
 
+/** IPv4 as is; IPv6 reduced to its /64, since one subscriber controls a whole /64. */
+function networkAddress(ip) {
+  if (!ip.includes(':')) return ip;
+  const [head, tail = ''] = ip.toLowerCase().split('::'), first = head ? head.split(':') : [], last = ip.includes('::') && tail ? tail.split(':') : [];
+  return [...first, ...Array(Math.max(0, 8 - first.length - last.length)).fill('0'), ...last].slice(0, 4).map(group => group.replace(/^0+(?=.)/, '')).join(':');
+}
+
+class Unavailable extends Error {}
+
+// KV has no compare-and-set, so a cap is enforced without counters: each claimant writes its own
+// key (no lost updates), lists the claims under the prefix, and only the earliest `cap` by time
+// written keep theirs, so simultaneous requests agree. List results can lag across locations, so a
+// few extra can pass; the per-address request limiter bounds how many.
+async function claim(store, prefix, name, cap, options = {}) {
+  const own = prefix + name;
+  await store.put(own, '1', { metadata: { t: Date.now() }, ...options });
+  const claims = []; let cursor;
+  for (let page = 0; page < Math.ceil(cap / 1000) + 2; page++) {
+    const result = await store.list({ prefix, limit: 1000, ...(cursor ? { cursor } : {}) });
+    claims.push(...result.keys.map(entry => ({ name: entry.name, t: Number(entry.metadata?.t) || 0 })));
+    if (result.list_complete !== false || !result.cursor) break;
+    cursor = result.cursor;
+  }
+  const winners = claims.sort((a, b) => a.t - b.t || (a.name < b.name ? -1 : 1)).slice(0, cap);
+  if (winners.some(entry => entry.name === own)) return true;
+  await store.delete(own);
+  return false;
+}
+
 // Free access is only for phones that installed Thumble while it was free. The caller
 // controls every field of the request, so eligibility needs proof the Worker can check:
 // an iOS AppTransaction signed by Apple whose first build is on the free list, or a phone
 // recorded during the short enrollment window (FREE_ENROLLMENT_ENDS_AT) for app versions
-// that cannot send proof. Without FREE_PHONES (a KV namespace), only the first applies.
+// that cannot send proof. Returns true, false, or throws Unavailable when the phone store or
+// hash key is missing or failing: a new free grant is never signed without its caps.
 async function freeEligible(env, appTransactionVerifier, { platform, phoneId, appTransaction, appleConfig, ip }) {
   const phone = keyedHash(env, 'phone', phoneId), store = env.FREE_PHONES;
-  if (platform === 'ios' && typeof appTransaction === 'string' && appTransaction.length > 0 && appTransaction.length <= 24000) {
-    try {
-      const builds = String(env.FREE_IOS_BUILDS || '').split(',').map(value => value.trim()).filter(Boolean);
-      const decoded = await (await appTransactionVerifier(appleConfig(env)))(appTransaction);
-      if (decoded.bundleId === env.APPLE_BUNDLE_ID && decoded.receiptType === env.APPLE_ENVIRONMENT && builds.includes(String(decoded.originalApplicationVersion))) {
+  if (!store || !phone) throw new Unavailable();
+  try {
+    let transaction = null;
+    if (platform === 'ios' && typeof appTransaction === 'string' && appTransaction.length > 0 && appTransaction.length <= 24000) {
+      try {
+        const builds = String(env.FREE_IOS_BUILDS || '').split(',').map(value => value.trim()).filter(Boolean);
+        const decoded = await (await appTransactionVerifier(appleConfig(env)))(appTransaction);
         const id = decoded.appTransactionId ?? decoded.originalPurchaseDate;
-        if (!store || !phone || id === undefined) return !store; // Replays can't be capped without a store.
-        // KV has no compare-and-set, so each phone writes its own key (no lost updates), then
-        // lists the transaction's keys: the first MAX_PHONES_PER_APP_TRANSACTION by time written
-        // keep access, so simultaneous requests agree. List results can lag across locations, which
-        // can let a few extra through; the per-address request limiter bounds how many.
-        const prefix = `tx:${keyedHash(env, 'tx', id)}:`, own = prefix + phone;
-        if (await store.get(own)) return true;
-        await store.put(own, '1', { metadata: { t: Date.now() } });
-        const { keys } = await store.list({ prefix, limit: 1000 });
-        const winners = keys.map(entry => ({ name: entry.name, t: Number(entry.metadata?.t) || 0 })).sort((a, b) => a.t - b.t || (a.name < b.name ? -1 : 1)).slice(0, MAX_PHONES_PER_APP_TRANSACTION);
-        if (winners.some(entry => entry.name === own)) return true;
-        await store.delete(own);
-        return false;
-      }
-    } catch { /* Falls through to the recorded phones. */ }
-  }
-  if (!store || !phone) return false;
-  if (await store.get(`phone:${phone}`)) return true;
-  if (!enrollmentOpen(env)) return false;
-  const limit = positiveInteger(env.FREE_ENROLLMENT_MAX), address = keyedHash(env, 'ip', ip);
-  if (!limit || !address) return false;
-  const totalKey = 'enrolled:total', ipKey = `enrolled:ip:${address}`;
-  const [total, perIp] = (await Promise.all([store.get(totalKey), store.get(ipKey)])).map(value => Number(value) || 0);
-  if (total >= limit || perIp >= MAX_ENROLLMENTS_PER_IP) return false;
-  await Promise.all([store.put(`phone:${phone}`, '1'), store.put(totalKey, String(total + 1)), store.put(ipKey, String(perIp + 1), { expirationTtl: 30 * 86400 })]);
-  return true;
+        if (decoded.bundleId === env.APPLE_BUNDLE_ID && decoded.receiptType === env.APPLE_ENVIRONMENT && builds.includes(String(decoded.originalApplicationVersion)) && id !== undefined) transaction = id;
+      } catch { /* An unverifiable transaction falls through to the recorded phones. */ }
+    }
+    if (transaction !== null) {
+      const prefix = `tx:${keyedHash(env, 'tx', transaction)}:`;
+      if (await store.get(prefix + phone)) return true;
+      return await claim(store, prefix, phone, MAX_PHONES_PER_APP_TRANSACTION);
+    }
+    if (await store.get(`phone:${phone}`)) return true;
+    if (!enrollmentOpen(env)) return false;
+    const limit = positiveInteger(env.FREE_ENROLLMENT_MAX), address = keyedHash(env, 'ip', networkAddress(ip));
+    if (!limit || !address) return false;
+    // Per network address first, then overall; the phone record itself is the overall claim.
+    const perAddress = `ipclaim:${address}:`;
+    if (!await claim(store, perAddress, phone, MAX_ENROLLMENTS_PER_ADDRESS, { expirationTtl: ENROLLMENT_CLAIM_TTL })) return false;
+    if (await claim(store, 'phone:', phone, limit)) return true;
+    await store.delete(perAddress + phone);
+    return false;
+  } catch { throw new Unavailable(); }
 }
 
 export function createWorker(appleFactory = createAppleVerifier, appTransactionFactory = createAppTransactionVerifier) {
@@ -104,7 +130,9 @@ export function createWorker(appleFactory = createAppleVerifier, appTransactionF
         // is on. Older versions never send `free` and keep the purchase-only behavior.
         const wantsFree = free === true, freeAccess = wantsFree && env.FREE_ACCESS === 'true';
         const validIds = [receiverId, nonce, phoneId].every(value => typeof value === 'string' && /^[a-f0-9-]{36}$/i.test(value));
-        const eligible = () => freeEligible(env, appTransactionFactory, { platform, phoneId, appTransaction, appleConfig, ip: request.headers.get('CF-Connecting-IP') || 'unknown' });
+        const eligible = async () => { try { return await freeEligible(env, appTransactionFactory, { platform, phoneId, appTransaction, appleConfig, ip: request.headers.get('CF-Connecting-IP') || 'unknown' }); } catch (error) { if (error instanceof Unavailable) return null; throw error; } };
+        const unavailable = () => json({ error: 'Free access is temporarily unavailable. Try again shortly.' }, 503);
+        const decide = async () => { const result = await eligible(); return result === null ? unavailable() : result ? await respond('free', true) : json({ error: 'Update Thumble to keep playing.' }, 403); };
         const respond = async (access, pro, until = null) => {
           const grant = createGrant({ receiverId, nonce, phoneId, pro, until }, env.GRANT_PRIVATE_KEY);
           if (wantsFree && pro) await recordUsage(env, { phoneId, platform, version, played, access });
@@ -112,7 +140,7 @@ export function createWorker(appleFactory = createAppleVerifier, appTransactionF
         };
         if (wantsFree && !proof) {
           if (!validIds || !['ios', 'android'].includes(platform)) return json({}, 400);
-          return freeAccess && await eligible() ? await respond('free', true) : json({ error: 'Update Thumble to keep playing.' }, 403);
+          return freeAccess ? await decide() : json({ error: 'Update Thumble to keep playing.' }, 403);
         }
         if (platform !== 'ios' && !(platform === 'android' && env.GOOGLE_PACKAGE_NAME && env.GOOGLE_CREDENTIALS_JSON)) return json({ error: 'This store is not configured.' }, 503);
         if (typeof productId !== 'string' || !PLAN_IDS.includes(productId) || typeof proof !== 'string' || proof.length < 8 || proof.length > 24000 || !validIds) return json({}, 400);
@@ -125,7 +153,7 @@ export function createWorker(appleFactory = createAppleVerifier, appTransactionF
           const { pro, until } = typeof result === 'boolean' ? { pro: result, until: null } : result;
           if (pro || !freeAccess) return await respond('plan', pro, until);
         } catch (error) { if (!freeAccess) throw error; }
-        return await eligible() ? await respond('free', true) : json({ error: 'Update Thumble to keep playing.' }, 403);
+        return await decide();
       } catch {
         // Purchase proofs and credentials must never appear in logs or error responses.
         return json({ error: 'Purchase verification failed. Retry Restore Purchases.' }, 422);

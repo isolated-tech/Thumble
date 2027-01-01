@@ -21,8 +21,8 @@ function setup(overrides = {}) {
   return { env, points };
 }
 let addresses = 0;
-const post = (value, env, verifier = async () => { throw Error('must not verify'); }, decode = async signed => { if (signed !== 'signed-app-transaction') throw Error('bad signature'); return appTx(); }, ip = `203.0.113.${addresses++ % 250}`) => createWorker(async () => verifier, async () => decode)
-  .fetch(new Request('https://test.invalid/v1/grants', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify(value) }), env);
+const post = (value, env, verifier = async () => { throw Error('must not verify'); }, decode = async signed => { if (signed !== 'signed-app-transaction') throw Error('bad signature'); return appTx(); }, ip = `203.0.113.${addresses++ % 250}`) => (mock.timers.tick(2),  createWorker(async () => verifier, async () => decode)
+  .fetch(new Request('https://test.invalid/v1/grants', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify(value) }), env));
 async function payload(response) {
   assert.equal(response.status, 200);
   const grant = await response.json(), data = Buffer.from(grant.payload, 'base64');
@@ -43,7 +43,6 @@ test('free access needs proof of eligibility, not just the free flag', async () 
   const closed = setup({ FREE_ENROLLMENT_ENDS_AT: '2027-01-05T00:00:00Z' }).env, random = () => crypto.randomUUID();
   const fresh = () => ({ ...body, receiverId: random(), nonce: random(), phoneId: random() });
   assert.equal((await post(fresh(), closed)).status, 403);
-  assert.equal((await post(fresh(), setup({ FREE_PHONES: undefined }).env)).status, 403);
   assert.equal((await post({ ...fresh(), productId: 'thumble_yearly', proof: 'purchase-proof' }, closed, async () => ({ pro: false, until: null }))).status, 403);
   assert.equal((await post({ ...fresh(), productId: 'thumble_yearly', proof: 'purchase-proof' }, closed, async () => { throw Error('down'); })).status, 403);
   assert.equal((await post({ ...fresh(), appTransaction: 'forged' }, closed)).status, 403);
@@ -80,13 +79,56 @@ test('enrollment is limited per address and overall, and recorded once per phone
   assert.deepEqual(sameAddress, [...Array(10).fill(200), 403, 403]);
   const first = fresh(); assert.equal((await post(first, env, undefined, undefined, '198.51.100.2')).status, 200);
   assert.equal((await post(first, env, undefined, undefined, '198.51.100.2')).status, 200);
-  assert.equal(env.FREE_PHONES.map.get('enrolled:total'), '11');
+  assert.equal([...env.FREE_PHONES.map.keys()].filter(key => key.startsWith('phone:')).length, 11);
   assert.equal((await post(fresh(), env, undefined, undefined, '198.51.100.3')).status, 200);
   assert.equal((await post(fresh(), env, undefined, undefined, '198.51.100.4')).status, 403);
   // An enrolled phone does not carry anyone else: another phone ID is a new enrollment.
   assert.equal((await post({ ...first, phoneId: crypto.randomUUID() }, env, undefined, undefined, '198.51.100.5')).status, 403);
   for (const FREE_ENROLLMENT_MAX of [undefined, '', '0', '-1', 'many']) assert.equal((await post(fresh(), setup({ FREE_ENROLLMENT_MAX }).env)).status, 403);
-  assert.equal((await post(fresh(), setup({ USAGE_HASH_KEY: undefined }).env)).status, 403);
+});
+test('varying client-supplied values cannot get past the overall enrollment cap', async () => {
+  const { env } = setup({ FREE_ENROLLMENT_MAX: '7' });
+  let granted = 0;
+  for (let i = 0; i < 60; i++) {
+    const phoneId = crypto.randomUUID(), ip = i % 2 ? `2001:db8:${i}::1` : `198.51.100.${i}`;
+    const response = await post({ ...body, platform: i % 3 ? 'ios' : 'android', version: `9.${i}`, played: i % 2 === 0, receiverId: crypto.randomUUID(), nonce: crypto.randomUUID(), phoneId }, env, undefined, undefined, ip);
+    if (response.status === 200) granted++;
+  }
+  assert.equal(granted, 7);
+  assert.equal([...env.FREE_PHONES.map.keys()].filter(key => key.startsWith('phone:')).length, 7);
+});
+test('an IPv6 address counts as its /64 for the per-address cap', async () => {
+  const { env } = setup(), statuses = [];
+  for (let i = 0; i < 12; i++) statuses.push((await post({ ...body, phoneId: crypto.randomUUID() }, env, undefined, undefined, `2001:db8:1:2:${i}:${i}::${i + 1}`)).status);
+  assert.deepEqual(statuses, [...Array(10).fill(200), 403, 403]);
+});
+test('a free grant is never signed without the phone store, its key, or a working store', async () => {
+  const fresh = () => ({ ...body, receiverId: crypto.randomUUID(), nonce: crypto.randomUUID(), phoneId: crypto.randomUUID() });
+  const broken = method => { const store = memory(); store[method] = async () => { throw Error('KV down'); }; return store; };
+  const cases = { 'no binding': { FREE_PHONES: undefined }, 'no hash key': { USAGE_HASH_KEY: undefined }, 'failing get': { FREE_PHONES: broken('get') }, 'failing put': { FREE_PHONES: broken('put') }, 'failing list': { FREE_PHONES: broken('list') } };
+  for (const [name, overrides] of Object.entries(cases)) {
+    for (const appTransaction of [undefined, 'signed-app-transaction']) {
+      const { env, points } = setup(overrides);
+      for (const [label, request, verifier] of [
+        ['no proof', fresh(), undefined],
+        ['lapsed plan', { ...fresh(), productId: 'thumble_yearly', proof: 'purchase-proof' }, async () => ({ pro: false, until: null })],
+        ['unverifiable plan', { ...fresh(), productId: 'thumble_yearly', proof: 'purchase-proof' }, async () => { throw Error('down'); }],
+      ]) {
+        const response = await post({ ...request, ...(appTransaction ? { appTransaction } : {}) }, env, verifier);
+        assert.equal(response.status, 503, `${name} / ${appTransaction ? 'proven' : 'unproven'} / ${label}`);
+        assert.match((await response.json()).error, /temporarily unavailable/);
+        assert.equal(points.length, 0);
+      }
+    }
+  }
+});
+test('paid grants and renewals keep working without the free-access settings or bindings', async () => {
+  const until = Date.now() / 1000 + 3600, paid = { ...body, free: undefined, productId: 'thumble_yearly', proof: 'purchase-proof' };
+  for (const overrides of [{ FREE_ACCESS: undefined, FREE_PHONES: undefined, USAGE_HASH_KEY: undefined, FREE_ENROLLMENT_ENDS_AT: undefined, FREE_ENROLLMENT_MAX: undefined, FREE_IOS_BUILDS: undefined }, { FREE_ACCESS: 'true', FREE_PHONES: undefined, USAGE_HASH_KEY: undefined }]) {
+    const { env } = setup(overrides), grant = await payload(await post(paid, env, async () => ({ pro: true, until })));
+    assert.equal(grant.pro, true); assert.equal(grant.expiresAt, until);
+    assert.equal((await post({ ...paid, free: true }, env, async () => ({ pro: true, until }))).status, 200);
+  }
 });
 test('one Apple transaction can only unlock a few phones', async () => {
   const { env } = setup({ FREE_ENROLLMENT_ENDS_AT: '2027-01-05T00:00:00Z' }), proven = () => ({ ...body, phoneId: crypto.randomUUID(), appTransaction: 'signed-app-transaction' });

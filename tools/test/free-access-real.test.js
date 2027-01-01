@@ -104,3 +104,20 @@ test('an enrolled phone keeps access on the real KV store after the window close
   assert.equal((await kv.list({ prefix: 'phone:' })).keys.length, 1);
   assert(!JSON.stringify((await kv.list()).keys).includes(phone));
 });
+
+test('the overall enrollment cap holds on the real KV store however the client varies its request', async () => {
+  const open = { ...env(), FREE_ENROLLMENT_ENDS_AT: new Date(now + 86400000).toISOString().replace(/\.\d+Z$/, 'Z'), FREE_ENROLLMENT_MAX: '9' };
+  const before = (await kv.list({ prefix: 'phone:' })).keys.length;
+  const attempt = i => { const id = crypto.randomUUID(); return worker.fetch(new Request('https://test.invalid/v1/grants', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': `198.51.${i % 200}.${i % 250}`, 'X-Forwarded-For': `10.0.0.${i}` },
+    body: JSON.stringify({ platform: i % 2 ? 'ios' : 'android', free: true, version: `9.${i}`, played: i % 2 === 0, receiverId: id, nonce: crypto.randomUUID(), phoneId: crypto.randomUUID() }),
+  }), { ...open, FREE_PHONES: kv }); };
+  // Both one after another and all at once: the earliest nine claims keep theirs.
+  const sequential = []; for (let i = 0; i < 5; i++) sequential.push((await attempt(i)).status);
+  const simultaneous = await Promise.all(Array.from({ length: 30 }, (_, i) => attempt(i + 5)));
+  const granted = [...sequential, ...simultaneous.map(response => response.status)].filter(status => status === 200).length;
+  const total = (await kv.list({ prefix: 'phone:' })).keys.length - before;
+  // Phones recorded earlier count toward the same cap.
+  assert.equal(granted, 9 - before); assert.equal(total, 9 - before);
+  console.log(`enrollment: cap 9 (${before} already recorded), 35 attempts (5 sequential, 30 simultaneous), ${granted} enrolled`);
+});
