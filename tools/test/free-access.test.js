@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { createWorker } from '../../apps/entitlements/src/worker.js';
-import { createPurchaseStore, showsPlans } from '../../apps/mobile/src/purchases/core.js';
+import { createPurchaseStore, installedWhileFree, showsPlans } from '../../apps/mobile/src/purchases/core.js';
 import { summarizeUsage } from '../usage-report.mjs';
 
 const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', other = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
@@ -70,10 +70,10 @@ test('usage keeps a scrambled phone ID only, and can never block a grant', async
   const unkeyed = setup({ USAGE_HASH_KEY: undefined }); await payload(await post(body, unkeyed.env)); assert.equal(unkeyed.points.length, 0);
 });
 
-function phone({ native = { status: async () => ({ status: 'free', platform: 'ios' }), catalog: async () => [] }, freeAccess = true, pro = false, respond = async () => ({ ok: true, json: async () => ({ signed: true }) }), stored = null } = {}) {
+function phone({ native = { status: async () => ({ status: 'free', platform: 'ios' }), catalog: async () => [] }, freeAccess = true, pro = false, respond = async () => ({ ok: true, json: async () => ({ signed: true }) }), stored = null, freeInstallStorage } = {}) {
   const sent = [], grants = [], saved = [], access = { receiverId: id, nonce: id, pro };
   const store = createPurchaseStore(native, { ...config, freeAccess }, async (_url, init) => { sent.push(JSON.parse(init.body)); return respond(); },
-    { platform: 'ios', version: '1.2.0', playedStorage: { read: async () => stored, write: async value => { saved.push(value); } } });
+    { platform: 'ios', version: '1.2.0', playedStorage: { read: async () => stored, write: async value => { saved.push(value); } }, freeInstallStorage });
   store.attach({ phoneId: id, accessSnapshot: () => access, sendGrant: grant => grants.push(grant) });
   return { store, sent, grants, saved, access };
 }
@@ -111,10 +111,38 @@ test('the first play is counted once, without interrupting the game', async () =
   assert.equal(veteran.sent.length, 0);
 });
 test('plans show only while they are for sale or to a player who has one', () => {
-  assert.equal(showsPlans({ status: 'free' }, { freeAccess: true }), false);
-  assert.equal(showsPlans({ status: 'expired' }, { freeAccess: true }), false);
-  assert.equal(showsPlans({ status: 'active' }, { freeAccess: true }), true);
-  assert.equal(showsPlans({ status: 'free' }, { freeAccess: false }), true);
+  assert.equal(showsPlans({ status: 'free', freeAccess: true }), false);
+  assert.equal(showsPlans({ status: 'expired', freeAccess: true }), false);
+  assert.equal(showsPlans({ status: 'active', freeAccess: true }), true);
+  assert.equal(showsPlans({ status: 'free', freeAccess: false }), true);
+});
+test('only a phone that first installed Thumble while it was free keeps it', () => {
+  const free = { iosBuilds: ['202612270636'], androidSince: '2026-12-27T17:00:00Z' };
+  const at = value => Date.parse(value), android = (installedAt, updatedAt) => installedWhileFree({ installedAt: at(installedAt), updatedAt: at(updatedAt) }, free);
+  assert.equal(installedWhileFree({ build: '202612270636' }, free), true);
+  for (const build of ['202612230159', '202701050000', '1.0']) assert.equal(installedWhileFree({ build }, free), false);
+  assert.equal(android('2026-12-28T10:00:00Z', '2027-01-02T10:00:00Z'), true);
+  assert.equal(android('2026-12-22T10:00:00Z', '2027-01-02T10:00:00Z'), false);
+  assert.equal(android('2027-01-03T10:00:00Z', '2027-01-03T10:00:00Z'), false);
+  for (const origin of [undefined, null, {}]) assert.equal(installedWhileFree(origin, free), null);
+});
+test('the answer is taken once, stored, and unlocks a phone that is already connected', async () => {
+  const run = async ({ stored = null, origin }) => {
+    let asked = 0; const saved = [];
+    const native = { status: async () => ({ status: 'free', platform: 'ios' }), catalog: async () => [], installOrigin: async () => { asked++; if (!origin) throw Error('offline'); return origin; } };
+    const result = phone({ freeAccess: false, native, freeInstallStorage: { read: async () => stored, write: async value => { saved.push(value); } } });
+    const first = result.store.refresh(); await result.store.loadFreeInstall(); await first;
+    return { ...result, saved, asked, free: result.store.snapshot().freeAccess };
+  };
+  const early = await run({ origin: { build: '202612270636' } });
+  assert.equal(early.free, true); assert.deepEqual(early.saved, ['1']); assert(early.sent.length > 0 && early.sent.every(request => request.free)); assert(early.grants.length > 0);
+  const later = await run({ origin: { build: '202701050000' } });
+  assert.equal(later.free, false); assert.deepEqual(later.saved, ['0']); assert.equal(later.sent.length, 0);
+  // An Android phone that installed the paid version stays on plans after its next update.
+  const updated = await run({ stored: '0', origin: { installedAt: Date.parse('2027-01-03'), updatedAt: Date.parse('2027-02-01') } });
+  assert.equal(updated.free, false); assert.equal(updated.asked, 0);
+  assert.equal((await run({ stored: '1' })).free, true);
+  const unknown = await run({}); assert.equal(unknown.free, false); assert.deepEqual(unknown.saved, []);
 });
 test('the usage report counts phones, plays and returns within a week', () => {
   const row = (phone, day, played = '0', access = 'free') => ({ phone, platform: 'ios', played, access, day: `${day} 00:00:00` });

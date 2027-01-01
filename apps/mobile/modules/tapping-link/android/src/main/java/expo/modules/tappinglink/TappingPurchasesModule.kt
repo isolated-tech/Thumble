@@ -58,6 +58,12 @@ class TappingPurchasesModule : Module(), PurchasesUpdatedListener {
         }
       }
     } }
+    // Google Play has no original version, so this is when this copy was installed and last updated.
+    AsyncFunction("installOrigin") {
+      val context = appContext.reactContext ?: throw IllegalStateException("The app is not ready.")
+      val info = context.packageManager.getPackageInfo(context.packageName, 0)
+      mapOf("installedAt" to info.firstInstallTime.toDouble(), "updatedAt" to info.lastUpdateTime.toDouble())
+    }
     AsyncFunction("installationId") {
       val prefs = prefs()
       prefs.getString("installation", null) ?: java.util.UUID.randomUUID().toString().also { if (!prefs.edit().putString("installation", it).commit()) throw IllegalStateException("Device identity could not be saved.") }

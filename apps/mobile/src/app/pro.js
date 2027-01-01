@@ -25,8 +25,8 @@ const STEPS = ['Controller', 'Setup', 'Plans'];
 
 export default function Plans() {
   const purchase = useSyncExternalStore(purchases.subscribe, purchases.snapshot);
-  // Nothing is for sale while the controller is free; an existing plan stays manageable.
-  if (!showsPlans(purchase, config)) return <Redirect href="/" />;
+  // Nothing is for sale to a phone with free access; an existing plan stays manageable.
+  if (!showsPlans(purchase)) return <Redirect href="/" />;
   return <Paywall />;
 }
 

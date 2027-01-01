@@ -51,11 +51,11 @@ For bundled hardware testing without Metro, run `npx expo run:ios --configuratio
 
 ## Setup and plans
 
-The controller is free: `freeAccess` in `config/monetization.json` hides every plan
-screen, and the phone asks the access service for its grant without a purchase. Players
-who already have a plan keep it and can manage it from the menu. App versions from before
-free access still need a plan or trial. With `freeAccess` off, the phone offers weekly,
-yearly and lifetime plans (iOS also Family) at the store's own localized prices.
+Pairing, receiver setup checks, layout editing and phone-side practice are available
+before purchase. Game input and chat require an active plan or eligible store trial.
+The phone offers weekly, yearly and lifetime plans (iOS also Family) at the store's own
+localized prices. Phones that first installed Thumble while it was free
+(from December 27, 2026) keep free access; see `freeInstall` in `config/monetization.json`.
 
 The access service issues a signed grant bound to this phone and receiver for up to seven
 days, checking Apple/Google proofs when there are any. Expiry or revocation pauses output and releases held

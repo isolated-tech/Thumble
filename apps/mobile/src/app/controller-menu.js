@@ -30,7 +30,7 @@ export default function ControllerMenu() {
   const displayedProfile = AI_CONTROLLER_GENERATOR_ENABLED && network.phase === 'offline' ? cloudState.selected?.profile ?? layout.profile : layout.profile;
   const plan = planSummary(purchase, config);
   const offline = network.phase === 'offline';
-  const plans = showsPlans(purchase, config);
+  const plans = showsPlans(purchase);
   const needsPlan = purchase.loaded && purchase.status !== 'active';
   function close() { if (router.canGoBack()) router.back(); else router.replace('/'); }
   const items = [
