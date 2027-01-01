@@ -33,6 +33,18 @@ export async function stageWebsite(input, destination) {
   }
 }
 
+// Safari on iPhone and iPad draws Apple's Smart App Banner from this tag.
+export const appBanner = '<meta name="apple-itunes-app" content="app-id=6826421489">';
+export async function addAppBanner(directory) {
+  for (const entry of await fs.readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.html')) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const html = await fs.readFile(file, 'utf8');
+    // Google's verification file has no head and has to stay as it is.
+    if (html.includes('</head>') && !html.includes('name="apple-itunes-app"')) await fs.writeFile(file, html.replace('</head>', () => `${appBanner}\n</head>`));
+  }
+}
+
 function verify(bytes, expected, label) {
   if (createHash('sha256').update(bytes).digest('hex') !== expected) throw new Error(`Unexpected SHA-256 for ${label}; update the distribution manifest only for an intentional release`);
 }
@@ -43,6 +55,7 @@ export async function buildWebsite({ cliArchive } = {}) {
   // The deployment is self-contained, including Functions and the existing bindings.
   await fs.copyFile(path.join(source, 'wrangler.toml'), path.join(output, 'wrangler.toml'));
   execFileSync(process.execPath, [path.join(source, 'build-markdown.mjs'), output], { stdio: 'inherit' });
+  await addAppBanner(output);
   const manifest = JSON.parse(await fs.readFile(path.join(source, 'cli-distribution.json'), 'utf8'));
   const script = await fs.readFile(path.join(repository, manifest.script.source));
   verify(script, manifest.script.sha256, 'CLI script');
