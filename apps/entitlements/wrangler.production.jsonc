@@ -10,6 +10,11 @@
   "vars": {
     // Set to "false" and deploy to require plans again for every app version.
     "FREE_ACCESS": "true",
+    // Free access needs proof: an Apple AppTransaction whose first build is listed here,
+    // or a phone recorded in FREE_PHONES (a KV namespace to create and bind before deploy)
+    // while FREE_ENROLLMENT_OPEN is "true". Close enrollment once older versions have moved on.
+    "FREE_IOS_BUILDS": "202612270636",
+    "FREE_ENROLLMENT_OPEN": "true",
     "APPLE_ENVIRONMENT": "Production",
     "APPLE_REVIEW_SANDBOX_ENABLED": "true",
     "APPLE_BUNDLE_ID": "com.thumble.ios",

@@ -1,14 +1,45 @@
-import { createAppleVerifier, googleVerifier } from './stores.js';
+import { createAppleVerifier, createAppTransactionVerifier, googleVerifier } from './stores.js';
 import { Buffer } from 'node:buffer';
 import { createPrivateKey, sign } from 'node:crypto';
 import { PLAN_IDS, createGrant } from './grants.js';
-import { recordUsage } from './usage.js';
+import { keyedHash, recordUsage } from './usage.js';
 
 function json(value, status = 200) {
   return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-export function createWorker(appleFactory = createAppleVerifier) {
+const MAX_PHONES_PER_APP_TRANSACTION = 5;
+
+// Free access is only for phones that installed Thumble while it was free. The caller
+// controls every field of the request, so eligibility needs proof the Worker can check:
+// an iOS AppTransaction signed by Apple whose first build is on the free list, or a phone
+// recorded during the limited enrollment window (FREE_ENROLLMENT_OPEN) for app versions
+// that cannot send proof. Without FREE_PHONES (a KV namespace), only the first applies.
+async function freeEligible(env, appTransactionVerifier, { platform, phoneId, appTransaction, appleConfig }) {
+  const phone = keyedHash(env, 'phone', phoneId), store = env.FREE_PHONES;
+  if (platform === 'ios' && typeof appTransaction === 'string' && appTransaction.length > 0 && appTransaction.length <= 24000) {
+    try {
+      const builds = String(env.FREE_IOS_BUILDS || '').split(',').map(value => value.trim()).filter(Boolean);
+      const decoded = await (await appTransactionVerifier(appleConfig(env)))(appTransaction);
+      if (decoded.bundleId === env.APPLE_BUNDLE_ID && decoded.receiptType === env.APPLE_ENVIRONMENT && builds.includes(String(decoded.originalApplicationVersion))) {
+        const id = decoded.appTransactionId ?? decoded.originalPurchaseDate;
+        if (!store || !phone || id === undefined) return !store; // Replays can't be capped without a store.
+        const key = `tx:${keyedHash(env, 'tx', id)}`, phones = JSON.parse(await store.get(key) || '[]');
+        if (phones.includes(phone)) return true;
+        if (phones.length >= MAX_PHONES_PER_APP_TRANSACTION) return false;
+        await store.put(key, JSON.stringify([...phones, phone]));
+        return true;
+      }
+    } catch { /* Falls through to the recorded phones. */ }
+  }
+  if (!store || !phone) return false;
+  if (await store.get(`phone:${phone}`)) return true;
+  if (env.FREE_ENROLLMENT_OPEN !== 'true') return false;
+  await store.put(`phone:${phone}`, '1');
+  return true;
+}
+
+export function createWorker(appleFactory = createAppleVerifier, appTransactionFactory = createAppTransactionVerifier) {
   const appleConfig = env => ({
     environment: env.APPLE_ENVIRONMENT,
     bundleId: env.APPLE_BUNDLE_ID, appId: env.APPLE_APP_ID,
@@ -40,11 +71,12 @@ export function createWorker(appleFactory = createAppleVerifier) {
           if (size > 32768) return json({}, 413);
           chunks.push(chunk);
         }
-        const { platform, proof, receiverId, nonce, phoneId, productId = 'thumble_pro_lifetime', free, version, played } = JSON.parse(Buffer.concat(chunks).toString());
+        const { platform, proof, receiverId, nonce, phoneId, productId = 'thumble_pro_lifetime', free, version, played, appTransaction } = JSON.parse(Buffer.concat(chunks).toString());
         // Free access: app versions that ask for it play without a plan while FREE_ACCESS
         // is on. Older versions never send `free` and keep the purchase-only behavior.
         const wantsFree = free === true, freeAccess = wantsFree && env.FREE_ACCESS === 'true';
         const validIds = [receiverId, nonce, phoneId].every(value => typeof value === 'string' && /^[a-f0-9-]{36}$/i.test(value));
+        const eligible = () => freeEligible(env, appTransactionFactory, { platform, phoneId, appTransaction, appleConfig });
         const respond = async (access, pro, until = null) => {
           const grant = createGrant({ receiverId, nonce, phoneId, pro, until }, env.GRANT_PRIVATE_KEY);
           if (wantsFree && pro) await recordUsage(env, { phoneId, platform, version, played, access });
@@ -52,7 +84,7 @@ export function createWorker(appleFactory = createAppleVerifier) {
         };
         if (wantsFree && !proof) {
           if (!validIds || !['ios', 'android'].includes(platform)) return json({}, 400);
-          return freeAccess ? await respond('free', true) : json({ error: 'Update Thumble to keep playing.' }, 403);
+          return freeAccess && await eligible() ? await respond('free', true) : json({ error: 'Update Thumble to keep playing.' }, 403);
         }
         if (platform !== 'ios' && !(platform === 'android' && env.GOOGLE_PACKAGE_NAME && env.GOOGLE_CREDENTIALS_JSON)) return json({ error: 'This store is not configured.' }, 503);
         if (typeof productId !== 'string' || !PLAN_IDS.includes(productId) || typeof proof !== 'string' || proof.length < 8 || proof.length > 24000 || !validIds) return json({}, 400);
@@ -65,7 +97,7 @@ export function createWorker(appleFactory = createAppleVerifier) {
           const { pro, until } = typeof result === 'boolean' ? { pro: result, until: null } : result;
           if (pro || !freeAccess) return await respond('plan', pro, until);
         } catch (error) { if (!freeAccess) throw error; }
-        return await respond('free', true);
+        return await eligible() ? await respond('free', true) : json({ error: 'Update Thumble to keep playing.' }, 403);
       } catch {
         // Purchase proofs and credentials must never appear in logs or error responses.
         return json({ error: 'Purchase verification failed. Retry Restore Purchases.' }, 422);

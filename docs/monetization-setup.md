@@ -34,6 +34,22 @@ Receivers are unchanged: they accept the same signed grant. App versions that do
 verified first (that also acknowledges Google purchases) and falls back to free access.
 `apps/entitlements/src/server.js`, the local Node server, has no free access.
 
+### Proof of eligibility
+
+The Worker does not trust the `free` flag alone. A free grant needs one of:
+
+- **iOS:** the `appTransaction` (Apple-signed JWS) that the app sends. The Worker verifies the
+  signature, bundle ID and environment, requires the first build to be in `FREE_IOS_BUILDS`, and
+  allows at most 5 phones per transaction.
+- **Recorded phones:** versions that can't send proof (iOS 1.1.3, Android 1.1.5 to 1.1.7, and
+  Android generally until Play Integrity is added) are accepted if their phone ID (keyed hash) is
+  in the `FREE_PHONES` KV namespace. While `FREE_ENROLLMENT_OPEN` is `"true"`, any unproven free
+  request is recorded and accepted. **Set it to `"false"` and redeploy once those versions have
+  moved on**; the window is the remaining abuse risk.
+
+Anything else gets 403. Before deploying, create the KV namespace and bind it as `FREE_PHONES`,
+and set `USAGE_HASH_KEY` (or `FREE_HASH_KEY`); without them only the iOS proof can work.
+
 ### Deploy
 
 Deploy the Worker **before** an app build with `freeAccess` ships, or new installs stay

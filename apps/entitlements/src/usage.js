@@ -14,3 +14,10 @@ export async function recordUsage(env, { phoneId, platform, version, played, acc
     env.USAGE.writeDataPoint({ indexes: [phone], blobs: [platform, appVersion, played === true ? '1' : '0', access], doubles: [1] });
   } catch { /* Usage counts are best effort. */ }
 }
+
+/** Keyed hash of an identifier, so stored lists never hold a raw phone ID. */
+export function keyedHash(env, label, value) {
+  const key = env.FREE_HASH_KEY || env.USAGE_HASH_KEY;
+  if (!key) return null;
+  return createHmac('sha256', key).update(`${label}:${String(value).toLowerCase()}`).digest('hex');
+}

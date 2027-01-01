@@ -10,14 +10,16 @@ const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', other = 'bbbbbbbb-bbbb-bbbb-b
 const config = JSON.parse(readFileSync(new URL('../../config/monetization.json', import.meta.url), 'utf8'));
 const keys = generateKeyPairSync('ed25519');
 const body = { platform: 'ios', free: true, version: '1.2.0', played: false, receiverId: id, nonce: id, phoneId: id };
+const memory = () => { const map = new Map(); return { get: async key => map.get(key) ?? null, put: async (key, value) => { map.set(key, value); }, map }; };
+const appTx = (overrides = {}) => ({ bundleId: 'com.thumble.ios', receiptType: 'Production', originalApplicationVersion: '202612270636', appTransactionId: 'tx-1', ...overrides });
 function setup(overrides = {}) {
   const points = [];
-  const env = { FREE_ACCESS: 'true', USAGE_HASH_KEY: 'test-key', USAGE: { writeDataPoint: point => points.push(point) },
+  const env = { APPLE_BUNDLE_ID: 'com.thumble.ios', APPLE_ENVIRONMENT: 'Production', FREE_IOS_BUILDS: '202612270636', FREE_PHONES: memory(), FREE_ENROLLMENT_OPEN: 'true', FREE_ACCESS: 'true', USAGE_HASH_KEY: 'test-key', USAGE: { writeDataPoint: point => points.push(point) },
     PURCHASE_LIMITER: { limit: async () => ({ success: true }) }, APPLE_ROOT_CERTIFICATES_BASE64: '[]',
     GRANT_PRIVATE_KEY: keys.privateKey.export({ type: 'pkcs8', format: 'pem' }), ...overrides };
   return { env, points };
 }
-const post = (value, env, verifier = async () => { throw Error('must not verify'); }) => createWorker(async () => verifier)
+const post = (value, env, verifier = async () => { throw Error('must not verify'); }, decode = async signed => { if (signed !== 'signed-app-transaction') throw Error('bad signature'); return appTx(); }) => createWorker(async () => verifier, async () => decode)
   .fetch(new Request('https://test.invalid/v1/grants', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) }), env);
 async function payload(response) {
   assert.equal(response.status, 200);
@@ -34,6 +36,29 @@ test('free access signs the grant receivers already accept, on both platforms', 
     assert.equal(grant.receiverId, id); assert.equal(grant.nonce, id);
     assert(grant.expiresAt - grant.issuedAt <= 7 * 86400);
   }
+});
+test('free access needs proof of eligibility, not just the free flag', async () => {
+  const closed = setup({ FREE_ENROLLMENT_OPEN: 'false' }).env, random = () => crypto.randomUUID();
+  const fresh = () => ({ ...body, receiverId: random(), nonce: random(), phoneId: random() });
+  assert.equal((await post(fresh(), closed)).status, 403);
+  assert.equal((await post(fresh(), setup({ FREE_PHONES: undefined }).env)).status, 403);
+  assert.equal((await post({ ...fresh(), productId: 'thumble_yearly', proof: 'purchase-proof' }, closed, async () => ({ pro: false, until: null }))).status, 403);
+  assert.equal((await post({ ...fresh(), productId: 'thumble_yearly', proof: 'purchase-proof' }, closed, async () => { throw Error('down'); })).status, 403);
+  assert.equal((await post({ ...fresh(), appTransaction: 'forged' }, closed)).status, 403);
+  assert.equal((await post({ ...fresh(), appTransaction: 'signed-app-transaction' }, closed, undefined, async () => appTx({ originalApplicationVersion: '202701050000' }))).status, 403);
+  assert.equal((await post({ ...fresh(), appTransaction: 'signed-app-transaction' }, closed, undefined, async () => appTx({ bundleId: 'com.other.app' }))).status, 403);
+  assert.equal((await payload(await post({ ...fresh(), appTransaction: 'signed-app-transaction' }, closed))).pro, true);
+  // Anyone can enroll while the window is open; after it closes only recorded phones remain.
+  const { env } = setup(), enrolled = fresh();
+  assert.equal((await post(enrolled, env)).status, 200);
+  env.FREE_ENROLLMENT_OPEN = 'false';
+  assert.equal((await post(enrolled, env)).status, 200);
+  assert.equal((await post(fresh(), env)).status, 403);
+});
+test('one Apple transaction can only unlock a few phones', async () => {
+  const { env } = setup({ FREE_ENROLLMENT_OPEN: 'false' }), proven = () => ({ ...body, phoneId: crypto.randomUUID(), appTransaction: 'signed-app-transaction' });
+  const statuses = []; for (let i = 0; i < 7; i++) statuses.push((await post(proven(), env)).status);
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 403, 403]);
 });
 test('free access is refused when switched off, malformed, or not asked for', async () => {
   for (const FREE_ACCESS of [undefined, 'false', '']) assert.equal((await post(body, setup({ FREE_ACCESS }).env)).status, 403);
@@ -67,7 +92,7 @@ test('usage keeps a scrambled phone ID only, and can never block a grant', async
   assert.match(points[0].indexes[0], /^[a-f0-9]{32}$/); assert.notEqual(points[0].indexes[0], points[1].indexes[0]);
   assert(!JSON.stringify(points).includes(id));
   await payload(await post(body, setup({ USAGE: { writeDataPoint() { throw Error('down'); } } }).env));
-  const unkeyed = setup({ USAGE_HASH_KEY: undefined }); await payload(await post(body, unkeyed.env)); assert.equal(unkeyed.points.length, 0);
+  const unkeyed = setup({ USAGE_HASH_KEY: undefined, FREE_HASH_KEY: 'free-key' }); await payload(await post(body, unkeyed.env)); assert.equal(unkeyed.points.length, 0);
 });
 
 function phone({ native = { status: async () => ({ status: 'free', platform: 'ios' }), catalog: async () => [] }, freeAccess = true, pro = false, respond = async () => ({ ok: true, json: async () => ({ signed: true }) }), stored = null, freeInstallStorage } = {}) {
