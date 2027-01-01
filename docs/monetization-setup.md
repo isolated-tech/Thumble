@@ -39,16 +39,21 @@ verified first (that also acknowledges Google purchases) and falls back to free 
 The Worker does not trust the `free` flag alone. A free grant needs one of:
 
 - **iOS:** the `appTransaction` (Apple-signed JWS) that the app sends. The Worker verifies the
-  signature, bundle ID and environment, requires the first build to be in `FREE_IOS_BUILDS`, and
-  allows at most 5 phones per transaction.
+  signature, bundle ID, app ID and environment (a Sandbox, Xcode or TestFlight transaction is refused
+  by the Production Worker), requires the first build (`originalApplicationVersion`, the build number
+  on iOS) to be in `FREE_IOS_BUILDS`, and allows at most 5 phones per transaction.
 - **Recorded phones:** versions that can't send proof (iOS 1.1.3, Android 1.1.5 to 1.1.7, and
-  Android generally until Play Integrity is added) are accepted if their phone ID (keyed hash) is
-  in the `FREE_PHONES` KV namespace. While `FREE_ENROLLMENT_OPEN` is `"true"`, any unproven free
-  request is recorded and accepted. **Set it to `"false"` and redeploy once those versions have
-  moved on**; the window is the remaining abuse risk.
+  Android generally until Play Integrity is added) are recorded once (keyed hash, in the
+  `FREE_PHONES` KV namespace) when they ask before `FREE_ENROLLMENT_ENDS_AT` (UTC, `YYYY-MM-DDTHH:MM:SSZ`).
+  A missing or malformed value means closed, and the Worker refuses enrollment after 2027-02-01
+  whatever it says. Enrollment is also capped at `FREE_ENROLLMENT_MAX` phones overall and 10 per
+  network address. Recorded phones keep access after the window closes; unrecorded ones get 403.
+  Counters are plain KV reads and writes, so simultaneous requests can exceed a cap by the number in
+  flight, which the per-address request limiter keeps small.
 
 Anything else gets 403. Before deploying, create the KV namespace and bind it as `FREE_PHONES`,
-and set `USAGE_HASH_KEY` (or `FREE_HASH_KEY`); without them only the iOS proof can work.
+and set `USAGE_HASH_KEY` (or `FREE_HASH_KEY`); without them only the iOS proof can work. Move
+`FREE_ENROLLMENT_ENDS_AT` later only if the Worker ships after the current date.
 
 ### Deploy
 

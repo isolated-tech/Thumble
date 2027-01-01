@@ -111,6 +111,6 @@ export async function createAppTransactionVerifier(config) {
   const { SignedDataVerifier, Environment } = await import('@apple/app-store-server-library');
   if (!['Sandbox', 'Production'].includes(config.environment) || !config.roots?.length || !config.bundleId) throw Error('Apple verification is not configured');
   const environment = config.environment === 'Sandbox' ? Environment.SANDBOX : Environment.PRODUCTION;
-  const verifier = new SignedDataVerifier(config.roots, true, environment, config.bundleId, environment === Environment.PRODUCTION ? Number(config.appId) : undefined);
+  const verifier = new SignedDataVerifier(config.roots, config.onlineChecks !== false, environment, config.bundleId, environment === Environment.PRODUCTION ? Number(config.appId) : undefined);
   return async signed => verifier.verifyAndDecodeAppTransaction(signed);
 }
