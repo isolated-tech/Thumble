@@ -9,6 +9,14 @@ steps:
   - await: { visible: { id: welcome-start }, timeout: 15000 }
   - await: { idle: true }
   - tap: { id: welcome-start }
+  # argent sets up touch input at the simulator's first tap, and on CI that tap sometimes never reaches the app (seven
+  # failed runs looked at, 2026-12-30 to 31: the button stayed enabled). Starting twice is harmless, so tap once more if
+  # Welcome is still up.
+  - wait: 2000
+  - when: { visible: { id: welcome-start } }
+    steps:
+      - await: { idle: true }
+      - tap: { id: welcome-start }
   - await: { visible: { text: Scan pairing code }, timeout: 15000 }
   - await: { idle: true }
   - tap: { text: Later }
