@@ -229,11 +229,11 @@ The existing Mac identifier has production HID enabled. The owner authorized a n
 Developer ID Application signing certificate, issued as `FQP4WCVJLB` (expires
 2027-11-22), with distribution profile `PTQ96A4K5H`. The profile authorizes virtual
 HID for all Macs. Existing certificates were preserved. The signing identity is in
-an owner-only dedicated keychain at `.secrets/mac-signing/thumble-release.keychain-db`
-(password in `thumble-release-password`; rebuilt 2026-11-26 from `release-20261030-compatible.p12`);
-the CSR, private key, certificate, encrypted PKCS12 and keychain password are backed
-up in the same ignored directory. Keep this directory private and back it up securely.
-Set `THUMBLE_SIGNING_KEYCHAIN` to the absolute keychain path when building locally.
+the owner's login keychain (imported 2027-01-01, not exportable), which both scripts use
+by default. It unlocks when the owner logs in to the Mac, so no keychain password is kept
+in a file. If `codesign` asks for a password, it wants the Mac login password: choose
+**Always Allow**. The dedicated `thumble-release` keychain is retired. To sign from another
+keychain, unlock it and set `THUMBLE_SIGNING_KEYCHAIN` to its absolute path.
 The SHA-1 signing identity is `F99E7E4531AE49E2E5DEF117EFBE0D1CA2CC5FB4`.
 
 Build and package:
@@ -449,8 +449,7 @@ have not yet been performed. Upload/processing receipt: `build/testflight-upload
 For owner-device gameplay QA, build the separately named **Thumble Local Test Receiver**:
 
 ```sh
-THUMBLE_SIGNING_KEYCHAIN="$PWD/.secrets/mac-signing/thumble-release.keychain-db" \
-  bash tools/build-macos-receiver.sh .secrets/mac-signing/Thumble-DeveloperID.provisionprofile \
+bash tools/build-macos-receiver.sh .secrets/mac-signing/Thumble-DeveloperID.provisionprofile \
   F99E7E4531AE49E2E5DEF117EFBE0D1CA2CC5FB4 --local-testing
 ```
 
