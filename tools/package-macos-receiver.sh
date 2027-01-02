@@ -2,13 +2,9 @@
 # Run after build-macos-receiver.sh with the same Developer ID identity.
 set -euo pipefail
 umask 077
-task_keychain_args=()
-if [[ -n "${THUMBLE_SIGNING_KEYCHAIN:-}" ]]; then task_keychain_args=(--keychain "$THUMBLE_SIGNING_KEYCHAIN"); fi
-# Unlock the signing keychain from its password file so codesign never shows a password prompt.
-task_keychain_password="${THUMBLE_SIGNING_KEYCHAIN_PASSWORD_FILE:-$(dirname "${THUMBLE_SIGNING_KEYCHAIN:-.}")/thumble-release-password}"
-if [[ -n "${THUMBLE_SIGNING_KEYCHAIN:-}" && -r "$task_keychain_password" ]]; then
-  security unlock-keychain -p "$(tr -d '\n' < "$task_keychain_password")" "$THUMBLE_SIGNING_KEYCHAIN"
-fi
+# Sign from the login keychain: it unlocks when the owner logs in, so no password is stored in a file.
+# Set THUMBLE_SIGNING_KEYCHAIN to sign from another keychain; unlock that one yourself first.
+task_keychain="${THUMBLE_SIGNING_KEYCHAIN:-$HOME/Library/Keychains/login.keychain-db}"
 task_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ $# != 1 ]]; then
   echo 'Usage: bash tools/package-macos-receiver.sh "Developer ID Application identity"' >&2
@@ -48,7 +44,7 @@ ditto "$task_app" "$task_stage/Thumble Receiver.app"
 ln -s /Applications "$task_stage/Applications"
 hdiutil create -volname 'Thumble Receiver' -srcfolder "$task_stage" -format UDZO -ov "$task_dmg"
 chmod 644 "$task_dmg"
-codesign "${task_keychain_args[@]}" --force --timestamp --sign "$1" "$task_dmg"
+codesign --keychain "$task_keychain" --force --timestamp --sign "$1" "$task_dmg"
 asc notarization submit --file "$task_dmg" --wait --poll-interval 30s --output json > "$task_release/dmg-notarization.json"
 xcrun stapler staple "$task_dmg"
 xcrun stapler validate "$task_dmg"
