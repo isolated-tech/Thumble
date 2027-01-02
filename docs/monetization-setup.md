@@ -34,6 +34,31 @@ Receivers are unchanged: they accept the same signed grant. App versions that do
 verified first (that also acknowledges Google purchases) and falls back to free access.
 `apps/entitlements/src/server.js`, the local Node server, has no free access.
 
+### Proof of eligibility
+
+The Worker does not trust the `free` flag alone. A free grant needs one of:
+
+- **iOS:** the `appTransaction` (Apple-signed JWS) that the app sends. The Worker verifies the
+  signature, bundle ID, app ID and environment (a Sandbox, Xcode or TestFlight transaction is refused
+  by the Production Worker), requires the first build (`originalApplicationVersion`, the build number
+  on iOS) to be in `FREE_IOS_BUILDS`, and allows at most 5 phones per transaction.
+- **Recorded phones:** versions that can't send proof (iOS 1.1.3, Android 1.1.5 to 1.1.7, and
+  Android generally until Play Integrity is added) are recorded once (keyed hash, in the
+  `FREE_PHONES` KV namespace) when they ask before `FREE_ENROLLMENT_ENDS_AT` (UTC, `YYYY-MM-DDTHH:MM:SSZ`).
+  A missing or malformed value means closed, and the Worker refuses enrollment after 2027-02-01
+  whatever it says. Enrollment is capped at `FREE_ENROLLMENT_MAX` phones overall and 10 per
+  network address (IPv6 counted by /64). Caps are claim keys, not counters: each request writes
+  its own key, lists the claims and only the earliest ones keep theirs, so simultaneous requests
+  agree (tested on a real KV store). KV list results can lag across locations, so a few extra can
+  pass; the per-address request limiter bounds that. Recorded phones keep access after the window
+  closes; unrecorded ones get 403.
+
+Anything else gets 403. If the KV binding or hash key is missing, or KV fails, a new free grant
+is refused with 503 (never signed without its caps); paid grants and renewals don't touch them.
+Before deploying, create the KV namespace and bind it as `FREE_PHONES`,
+and set `USAGE_HASH_KEY` (or `FREE_HASH_KEY`); without them only the iOS proof can work. Move
+`FREE_ENROLLMENT_ENDS_AT` later only if the Worker ships after the current date.
+
 ### Deploy
 
 Deploy the Worker **before** an app build with `freeAccess` ships, or new installs stay

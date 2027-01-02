@@ -69,8 +69,9 @@ public final class TappingPurchasesModule: Module {
             #if targetEnvironment(simulator)
             return [:]
             #else
-            guard case .verified(let app) = try await AppTransaction.shared else { return [:] }
-            return ["build": app.originalAppVersion]
+            let result = try await AppTransaction.shared
+            guard case .verified(let app) = result else { return [:] }
+            return ["build": app.originalAppVersion, "jws": result.jwsRepresentation]
             #endif
         }
         AsyncFunction("installationId") { () -> String in

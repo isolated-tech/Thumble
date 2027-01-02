@@ -181,9 +181,12 @@ export function createPurchaseStore(native, config, fetcher = fetch, { platform 
       if (!config.entitlementServiceURL) throw Error('Purchase verification is not configured yet. Your store purchase can be restored later.');
       if (!config.entitlementServiceURL.startsWith('https://')) throw Error('Purchase verification requires a secure service.');
       const receiverId = access.receiverId, nonce = access.nonce, proof = state.proof;
+      // Apple's signed record of the first build downloaded, so the Worker can check the free-install promise.
+      let appTransaction;
+      if (free && (state.platform || platform) === 'ios') { try { const jws = (await native?.installOrigin?.())?.jws; if (typeof jws === 'string') appTransaction = jws; } catch { /* Sent without proof. */ } }
       const response = await fetcher(`${config.entitlementServiceURL.replace(/\/$/, '')}/v1/grants`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform: state.platform || platform, ...(free ? { free: true, version, played } : {}),
+        body: JSON.stringify({ platform: state.platform || platform, ...(free ? { free: true, version, played, ...(appTransaction ? { appTransaction } : {}) } : {}),
           ...(proof ? { productId: state.productId || config.productId, proof } : {}), receiverId, nonce, phoneId: connector.phoneId }), signal: AbortSignal.timeout(15000),
       });
       if (!response.ok && free) throw Error(response.status === 403 ? 'Update Thumble to keep playing.' : 'Thumble couldn’t unlock your controls. Check this phone’s internet connection and try again.');

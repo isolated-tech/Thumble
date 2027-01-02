@@ -10,6 +10,13 @@
   "vars": {
     // Set to "false" and deploy to require plans again for every app version.
     "FREE_ACCESS": "true",
+    // Free access needs proof: an Apple AppTransaction whose first build is listed here,
+    // or a phone recorded in FREE_PHONES (a KV namespace to create and bind before deploy).
+    // Recording only happens before FREE_ENROLLMENT_ENDS_AT (UTC, missing or malformed means
+    // closed; the Worker also refuses after 2027-02-01), at most FREE_ENROLLMENT_MAX phones.
+    "FREE_IOS_BUILDS": "202612270636",
+    "FREE_ENROLLMENT_ENDS_AT": "2027-01-15T00:00:00Z",
+    "FREE_ENROLLMENT_MAX": "5000",
     "APPLE_ENVIRONMENT": "Production",
     "APPLE_REVIEW_SANDBOX_ENABLED": "true",
     "APPLE_BUNDLE_ID": "com.thumble.ios",
