@@ -112,6 +112,10 @@ function validateLaunch({ output, device, simApp, productionApp, derivedData, al
   const journey = 'qa-ios-controller-orientation';
   for (let pass = 1; pass <= 2; pass++) {
     const file = path.join(output, `journey-pass-${pass}.json`);
+    // The shipping build has no reset link: start each pass from a real clean install.
+    if (!argentTool('reinstall-app', { appPath: installedApp, udid: target.udid, bundleId: 'com.thumble.ios' }).reinstalled) {
+      throw new Error('Clean installation failed.');
+    }
     run('argent', ['e2e', 'run', journey, '--platform', 'ios', '--device', target.udid,
       '--output', path.join(output, 'screenshots'), '--json'], { log: file });
     assertJourneyReport(readJSON(file), journey);
